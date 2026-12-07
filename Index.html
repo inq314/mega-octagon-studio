@@ -1,0 +1,2979 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<meta name="apple-mobile-web-app-title" content="Mega Octagon" />
+<title>Mega Octagon Studio — Live Zero-Seed Puzzle & Auto-Completer</title>
+<style>
+  :root {
+    --bg: #0b1120;
+    --panel: #111827;
+    --panel-2: #1e293b;
+    --border: #263248;
+    --border-strong: #3b4b68;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #0ea5e9;
+    --accent-2: #14b8a6;
+    --warn: #f59e0b;
+    --danger: #ef4444;
+    --radius: 10px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .app {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    padding-top: env(safe-area-inset-top);
+  }
+
+  /* Header + Toolbar */
+  .topbar {
+    flex: 0 0 auto;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border-strong);
+    padding: 8px 12px 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    z-index: 20;
+  }
+
+  .header-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-weight: 700;
+    font-size: 15px;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .brand-oct {
+    width: 18px;
+    height: 18px;
+    flex: 0 0 18px;
+  }
+
+  .status-pill {
+    font-size: 12px;
+    font-weight: 600;
+    color: #cbd5e1;
+    background: var(--panel-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 999px;
+    padding: 4px 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 62vw;
+  }
+
+  .status-pill.solving {
+    border-color: var(--accent-2);
+    color: #5eead4;
+  }
+
+  .status-pill.done {
+    border-color: #22c55e;
+    color: #86efac;
+  }
+
+  .toolbar {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+    padding-bottom: 2px;
+  }
+  .toolbar::-webkit-scrollbar { display: none; }
+
+  .btn, .sel {
+    flex: 0 0 auto;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    white-space: nowrap;
+  }
+
+  .btn:hover { background: #293548; }
+  .btn:active { transform: scale(0.97); }
+  .btn:disabled { opacity: 0.42; cursor: not-allowed; }
+
+  .btn.primary {
+    background: linear-gradient(135deg, #0d9488, #0284c7);
+    border-color: #38bdf8;
+    color: #fff;
+  }
+  .btn.primary:hover { filter: brightness(1.08); }
+
+  .btn.complete-btn {
+    background: linear-gradient(135deg, #4f46e5, #7c3aed);
+    border-color: #a78bfa;
+    color: #fff;
+  }
+  .btn.complete-btn:hover { filter: brightness(1.08); }
+
+  .btn.active {
+    background: #1d4ed8;
+    border-color: #60a5fa;
+    color: #fff;
+  }
+
+  .btn.danger {
+    border-color: #7f1d1d;
+    color: #fca5a5;
+  }
+  .btn.danger:hover { background: #450a0a; }
+
+  .sep {
+    flex: 0 0 1px;
+    width: 1px;
+    height: 20px;
+    background: var(--border-strong);
+    margin: 0 2px;
+  }
+
+  .sel {
+    padding-right: 22px;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%), linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+    background-position: calc(100% - 12px) 13px, calc(100% - 7px) 13px;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+
+  /* Main Workspace */
+  .workspace {
+    flex: 1 1 auto;
+    min-height: 0;
+    display: flex;
+    flex-direction: row;
+    overflow: hidden;
+  }
+
+  .board-stage {
+    flex: 1 1 auto;
+    min-width: 0;
+    min-height: 0;
+    position: relative;
+    background: radial-gradient(circle at 50% 50%, #131c31 0%, #090e1a 100%);
+    overflow: hidden;
+    touch-action: none;
+  }
+
+  canvas#board {
+    display: block;
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+  }
+
+  .canvas-hint {
+    position: absolute;
+    left: 10px;
+    bottom: 10px;
+    font-size: 11px;
+    color: var(--muted);
+    background: rgba(15, 23, 42, 0.78);
+    border: 1px solid var(--border);
+    padding: 4px 9px;
+    border-radius: 7px;
+    pointer-events: none;
+    backdrop-filter: blur(6px);
+  }
+
+  /* Piece Tray Panel */
+  .tray-panel {
+    flex: 0 0 360px;
+    width: 360px;
+    background: var(--panel);
+    border-left: 1px solid var(--border-strong);
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+
+  .tray-top {
+    flex: 0 0 auto;
+    padding: 8px 12px;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    background: #0f172a;
+  }
+
+  .tray-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .tray-title {
+    font-size: 12px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+  }
+
+  .tall-toggle {
+    display: none;
+    height: 26px;
+    padding: 0 9px;
+    font-size: 11.5px;
+  }
+
+  .center-picker {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .center-label {
+    font-size: 12px;
+    font-weight: 600;
+    color: #cbd5e1;
+    white-space: nowrap;
+  }
+
+  .swatches {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+  }
+
+  .swatch {
+    width: 22px;
+    height: 22px;
+    border-radius: 50%;
+    border: 2px solid #475569;
+    cursor: pointer;
+    padding: 0;
+    transition: transform 0.1s, border-color 0.12s, box-shadow 0.12s;
+  }
+  .swatch:hover { transform: scale(1.12); }
+  .swatch.active {
+    border-color: #38bdf8;
+    box-shadow: 0 0 0 2px rgba(56, 189, 248, 0.45);
+    transform: scale(1.12);
+  }
+
+  .tray-scroll {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    -webkit-overflow-scrolling: touch;
+    padding: 10px 10px calc(18px + env(safe-area-inset-bottom));
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+
+  .color-group {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+
+  .group-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #cbd5e1;
+    padding: 2px 4px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .group-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+
+  .group-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    flex: 0 0 10px;
+  }
+
+  .group-rem {
+    font-size: 11px;
+    color: var(--muted);
+    font-weight: 600;
+  }
+
+  .piece-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 7px;
+  }
+
+  .piece-card {
+    background: var(--panel-2);
+    border: 1.5px solid var(--border);
+    border-radius: 9px;
+    padding: 6px 5px 5px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 0.12s, background 0.12s, transform 0.08s;
+  }
+
+  .piece-card:hover {
+    border-color: #64748b;
+    background: #253349;
+  }
+
+  .piece-card.selected {
+    border-color: #38bdf8;
+    background: #172a45;
+    box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.5);
+  }
+
+  .piece-card.exhausted {
+    opacity: 0.32;
+    cursor: default;
+  }
+
+  .card-top {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-size: 10.5px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0 2px;
+  }
+
+  .card-id { color: #e2e8f0; }
+  .card-qty { color: var(--muted); font-variant-numeric: tabular-nums; }
+  .piece-card.selected .card-qty { color: #7dd3fc; }
+
+  .piece-card svg {
+    width: 52px;
+    height: 52px;
+    display: block;
+    overflow: visible;
+  }
+
+  .piece-name {
+    font-size: 10px;
+    font-weight: 600;
+    color: #cbd5e1;
+    text-align: center;
+    line-height: 1.15;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    width: 100%;
+  }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(2, 6, 23, 0.78);
+    backdrop-filter: blur(4px);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    z-index: 100;
+  }
+  .modal-backdrop.open { display: flex; }
+
+  .modal {
+    width: 100%;
+    max-width: 460px;
+    background: var(--panel);
+    border: 1px solid var(--border-strong);
+    border-radius: 14px;
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55);
+  }
+
+  .modal h3 {
+    margin: 0;
+    font-size: 16px;
+    font-weight: 700;
+  }
+
+  .modal p {
+    margin: 0;
+    font-size: 13px;
+    color: var(--muted);
+    line-height: 1.45;
+  }
+
+  .dropzone {
+    border: 1.5px dashed var(--border-strong);
+    border-radius: 10px;
+    padding: 14px;
+    text-align: center;
+    font-size: 12.5px;
+    color: #cbd5e1;
+    background: #0f172a;
+    cursor: pointer;
+  }
+  .dropzone:hover { border-color: var(--accent); }
+
+  .modal textarea {
+    width: 100%;
+    height: 120px;
+    border-radius: 9px;
+    border: 1px solid var(--border-strong);
+    background: #090e1a;
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11.5px;
+    padding: 8px;
+    resize: vertical;
+  }
+
+  .modal-actions {
+    display: flex;
+    justify-content: flex-end;
+    gap: 8px;
+  }
+
+  /* Responsive Mobile / iPhone Layout */
+  @media (max-width: 900px) {
+    .workspace {
+      flex-direction: column;
+    }
+    .board-stage {
+      flex: 1 1 50%;
+      min-height: 200px;
+    }
+    .tray-panel {
+      flex: 0 0 50%;
+      width: 100%;
+      border-left: none;
+      border-top: 1px solid var(--border-strong);
+    }
+    .workspace.tall-tray .board-stage {
+      flex: 0 0 32%;
+      min-height: 150px;
+    }
+    .workspace.tall-tray .tray-panel {
+      flex: 1 1 68%;
+    }
+    .tall-toggle {
+      display: inline-flex;
+    }
+    .canvas-hint {
+      display: none;
+    }
+    .piece-card svg {
+      width: 46px;
+      height: 46px;
+    }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="header-row">
+      <div class="brand">
+        <svg class="brand-oct" viewBox="-1.4 -1.4 2.8 2.8" aria-hidden="true">
+          <polygon points="-0.5,-1.207 0.5,-1.207 1.207,-0.5 1.207,0.5 0.5,1.207 -0.5,1.207 -1.207,0.5 -1.207,-0.5"
+                   fill="#14b8a6" fill-opacity="0.25" stroke="#38bdf8" stroke-width="0.22"/>
+        </svg>
+        <span>Mega Octagon Studio</span>
+      </div>
+      <div id="statusPill" class="status-pill">1 / 561 pcs · Ready</div>
+    </div>
+
+    <div class="toolbar">
+      <button id="btnGenerate" class="btn primary" title="Generate a brand-new 561-piece solution from an empty board">⚡ Generate New</button>
+      <select id="styleSelect" class="sel" title="Generation style">
+        <option value="mix">Surprise Mix</option>
+        <option value="shells">Concentric Shells</option>
+        <option value="organic">Organic Tapestry</option>
+        <option value="core">Tight Core</option>
+      </select>
+      <button id="btnComplete" class="btn complete-btn" title="Auto-complete your current partial board">🧩 Complete</button>
+      <button id="btnCancel" class="btn danger" style="display:none;">✕ Stop</button>
+      <button id="btnAnimate" class="btn active" title="Toggle outward ring-by-ring assembly animation">🎞 Animate</button>
+
+      <span class="sep"></span>
+
+      <button id="btnRotL" class="btn" title="Rotate Left 45° (Q)">↶ Rot L</button>
+      <button id="btnRotR" class="btn" title="Rotate Right 45° (R / E)">↷ Rot R</button>
+      <button id="btnFlip" class="btn" title="Flip horizontally (F)">⇄ Flip</button>
+      <button id="btnUndo" class="btn" title="Undo (Ctrl/Cmd+Z)">↩ Undo</button>
+      <button id="btnDelete" class="btn danger" title="Delete selected piece (Del)">🗑 Del</button>
+
+      <span class="sep"></span>
+
+      <button id="btnGuides" class="btn active" title="Cycle guidelines: All → Octagons → Slices → Off">📐 Guides: All</button>
+      <button id="btnFit" class="btn" title="Reset camera view">🔍 Fit</button>
+      <button id="btnLoad" class="btn" title="Import v4 JSON">📂 Load</button>
+      <button id="btnExport" class="btn" title="Export v4 JSON">💾 Export</button>
+      <button id="btnClear" class="btn danger" title="Clear board">🧹 Clear</button>
+    </div>
+  </header>
+
+  <main id="workspace" class="workspace">
+    <section class="board-stage" id="boardStage">
+      <canvas id="board"></canvas>
+      <div class="canvas-hint">Select a piece in tray &amp; tap board · Drag to move · Q/R rotate · F flip · Scroll/pinch to zoom</div>
+    </section>
+
+    <aside class="tray-panel">
+      <div class="tray-top">
+        <div class="tray-header">
+          <span class="tray-title">Piece Tray (6-Color Physical Set)</span>
+          <button id="btnTallTray" class="btn tall-toggle">⇕ Tall Tray</button>
+        </div>
+        <div class="center-picker">
+          <span class="center-label">Center #0 Color</span>
+          <div class="swatches" id="centerSwatches"></div>
+        </div>
+      </div>
+      <div class="tray-scroll" id="trayScroll"></div>
+    </aside>
+  </main>
+</div>
+
+<!-- Load JSON Modal -->
+<div id="loadModal" class="modal-backdrop">
+  <div class="modal">
+    <h3>Load Solution JSON</h3>
+    <p>Drop a v4 <code>.json</code> file or paste JSON below. Supports full or partial boards.</p>
+    <div id="dropzone" class="dropzone">Click to choose a JSON file or drop it here</div>
+    <input id="fileInput" type="file" accept=".json,application/json" style="display:none" />
+    <textarea id="jsonPaste" placeholder='{"version":4,"centerColor":"white","pieces":[...]}'></textarea>
+    <div class="modal-actions">
+      <button id="btnLoadCancel" class="btn">Cancel</button>
+      <button id="btnLoadApply" class="btn primary">Load onto Board</button>
+    </div>
+  </div>
+</div>
+
+<!-- Clear Confirm Modal -->
+<div id="clearModal" class="modal-backdrop">
+  <div class="modal">
+    <h3>Clear Board?</h3>
+    <p>Removes all placed slice pieces and resets to an empty Side-13 frame with Center #0. You can restore anytime with Undo.</p>
+    <div class="modal-actions">
+      <button id="btnClearCancel" class="btn">Cancel</button>
+      <button id="btnClearConfirm" class="btn danger">Clear Board</button>
+    </div>
+  </div>
+</div>
+
+<!-- Inline Exact Z[sqrt(2)]/2 Zero-Seed & Auto-Complete Web Worker -->
+<script id="solver-worker" type="javascript/worker">
+"use strict";
+
+const R2 = Math.SQRT2;
+const S = R2 * 0.5;
+const OCT_AREA = 2 + 2 * R2;
+
+const EV_Z8 = [
+  [2, 0, 0, 0],   // 0
+  [0, 1, 0, 1],   // 1
+  [0, 0, 2, 0],   // 2
+  [0, -1, 0, 1],  // 3
+  [-2, 0, 0, 0],  // 4
+  [0, -1, 0, -1], // 5
+  [0, 0, -2, 0],  // 6
+  [0, 1, 0, -1]   // 7
+];
+
+const PIECES_DEF = [
+  [1,  "03254761", 1], [2,  "01324576", 1], [3,  "01436572", 1],
+  [4,  "01235746", 1], [5,  "01234576", 1], [6,  "01235476", 1],
+  [7,  "01325476", 1], [8,  "01234765", 1], [9,  "01234675", 1],
+  [10, "01324675", 1], [11, "01324765", 1], [12, "01243576", 1],
+  [13, "01243675", 1], [14, "01236475", 1], [15, "01724536", 1],
+  [16, "01325746", 1], [17, "01324756", 1], [18, "01247536", 1],
+  [19, "02136475", 1], [20, "03257461", 1], [21, "01675342", 1],
+  [23, "0145",    31], [24, "012546",  10], [25, "013475",   3],
+  [26, "012456",   2], [27, "0246",     3]
+];
+
+const EXPECTED_COUNTS = {};
+const ALL_PIDS = [];
+for (const [pid, , qty] of PIECES_DEF) {
+  EXPECTED_COUNTS[pid] = qty;
+  ALL_PIDS.push(pid);
+}
+
+// Fast Mulberry32 PRNG
+function makeRng(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function ptKey(p) { return p[0] + "," + p[1] + "," + p[2] + "," + p[3]; }
+function ptToF(p) { return [(p[0] + p[1] * R2) * 0.5, (p[2] + p[3] * R2) * 0.5]; }
+function addPt(p1, p2) { return [p1[0] + p2[0], p1[1] + p2[1], p1[2] + p2[2], p1[3] + p2[3]]; }
+function subPt(p1, p2) { return [p1[0] - p2[0], p1[1] - p2[1], p1[2] - p2[2], p1[3] - p2[3]]; }
+
+function rot45Pt(p, k) {
+  let ax = p[0], bx = p[1], ay = p[2], by = p[3];
+  k = ((k % 8) + 8) % 8;
+  for (let i = 0; i < k; i++) {
+    const nax = bx - by;
+    const nbx = (ax - ay) / 2;
+    const nay = bx + by;
+    const nby = (ax + ay) / 2;
+    ax = nax; bx = nbx; ay = nay; by = nby;
+  }
+  return [ax, bx, ay, by];
+}
+
+function makeRegOctEdges(L) {
+  let cur = [-L, 0, -L, -L];
+  const edges = [];
+  for (let d = 0; d < 8; d++) {
+    const ev = EV_Z8[d];
+    const nxt = [cur[0] + L * ev[0], cur[1] + L * ev[1], cur[2] + L * ev[2], cur[3] + L * ev[3]];
+    edges.push([cur, nxt, d]);
+    cur = nxt;
+  }
+  return edges;
+}
+
+function bboxOf(fpts) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < fpts.length; i++) {
+    const x = fpts[i][0], y = fpts[i][1];
+    if (x < x0) x0 = x;
+    if (y < y0) y0 = y;
+    if (x > x1) x1 = x;
+    if (y > y1) y1 = y;
+  }
+  return [x0, y0, x1, y1];
+}
+
+function ptInPolyStrict(px, py, fpts) {
+  const n = fpts.length;
+  for (let i = 0; i < n; i++) {
+    const x1 = fpts[i][0], y1 = fpts[i][1];
+    const j = (i + 1) % n;
+    const x2 = fpts[j][0], y2 = fpts[j][1];
+    const dx = x2 - x1, dy = y2 - y1;
+    const l2 = dx * dx + dy * dy;
+    if (l2 > 0) {
+      const t = ((px - x1) * dx + (py - y1) * dy) / l2;
+      if (t >= -1e-6 && t <= 1 + 1e-6) {
+        const cx = x1 + t * dx, cy = y1 + t * dy;
+        const d2 = (px - cx) * (px - cx) + (py - cy) * (py - cy);
+        if (d2 < 1e-8) return false;
+      }
+    }
+  }
+  let inside = false;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = fpts[i][0], yi = fpts[i][1];
+    const xj = fpts[j][0], yj = fpts[j][1];
+    if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function segsCrossStrict(ax, ay, bx, by, cx, cy, dx, dy) {
+  const o1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const o2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  const o3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
+  const o4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  return (o1 * o2 < -1e-6) && (o3 * o4 < -1e-6);
+}
+
+function polysOverlap(f1, bb1, f2, bb2) {
+  const eps = 1e-5;
+  if (bb1[2] <= bb2[0] + eps || bb2[2] <= bb1[0] + eps || bb1[3] <= bb2[1] + eps || bb2[3] <= bb1[1] + eps) {
+    return false;
+  }
+  const n1 = f1.length, n2 = f2.length;
+  for (let i = 0; i < n1; i++) {
+    const ax = f1[i][0], ay = f1[i][1];
+    const bx = f1[(i + 1) % n1][0], by = f1[(i + 1) % n1][1];
+    for (let j = 0; j < n2; j++) {
+      const cx = f2[j][0], cy = f2[j][1];
+      const dx = f2[(j + 1) % n2][0], dy = f2[(j + 1) % n2][1];
+      if (segsCrossStrict(ax, ay, bx, by, cx, cy, dx, dy)) return true;
+    }
+  }
+  for (let i = 0; i < n1; i++) {
+    const x1 = f1[i][0], y1 = f1[i][1];
+    const x2 = f1[(i + 1) % n1][0], y2 = f1[(i + 1) % n1][1];
+    if (ptInPolyStrict(x1, y1, f2) || ptInPolyStrict(0.5 * (x1 + x2), 0.5 * (y1 + y2), f2)) return true;
+  }
+  for (let j = 0; j < n2; j++) {
+    const x1 = f2[j][0], y1 = f2[j][1];
+    const x2 = f2[(j + 1) % n2][0], y2 = f2[(j + 1) % n2][1];
+    if (ptInPolyStrict(x1, y1, f1) || ptInPolyStrict(0.5 * (x1 + x2), 0.5 * (y1 + y2), f1)) return true;
+  }
+  const mx = 0.5 * (f1[0][0] + f1[1][0]), my = 0.5 * (f1[0][1] + f1[1][1]);
+  const ex = f1[1][0] - f1[0][0], ey = f1[1][1] - f1[0][1];
+  const el = Math.hypot(ex, ey);
+  if (el > 0) {
+    const px = mx - 0.05 * ey / el, py = my + 0.05 * ex / el;
+    if (ptInPolyStrict(px, py, f1) && ptInPolyStrict(px, py, f2)) return true;
+  }
+  return false;
+}
+
+const REG_OCT_CACHE = {};
+function getRegOctF(L) {
+  if (!REG_OCT_CACHE[L]) {
+    const h = L * 0.5, r = L * (0.5 + S);
+    const f = [[-h, -r], [h, -r], [r, -h], [r, h], [h, r], [-h, r], [-r, h], [-r, -h]];
+    REG_OCT_CACHE[L] = { f, bb: [-r, -r, r, r], r: r + 1e-4, rDiag: (r + 1e-4) * R2 };
+  }
+  return REG_OCT_CACHE[L];
+}
+
+function inRegOct(fpts, L) {
+  const o = getRegOctF(L);
+  for (let i = 0; i < fpts.length; i++) {
+    const ax = Math.abs(fpts[i][0]), ay = Math.abs(fpts[i][1]);
+    if (ax > o.r || ay > o.r || ax + ay > o.rDiag) return false;
+  }
+  return true;
+}
+
+function outsideRegOct(fpts, bb, L) {
+  const o = getRegOctF(L);
+  return !polysOverlap(fpts, bb, o.f, o.bb);
+}
+
+// Precompute unique D8 orientations in exact Z8
+const PIECE_ORIENTS = {};
+const PIECE_AREA = {};
+for (const [pid, seq] of PIECES_DEF) {
+  const baseDirs = seq.split("").map(Number);
+  const pts0 = [[0, 0, 0, 0]];
+  for (let i = 0; i < baseDirs.length - 1; i++) {
+    pts0.push(addPt(pts0[pts0.length - 1], EV_Z8[baseDirs[i]]));
+  }
+  const f0 = pts0.map(ptToF);
+  let sa0 = 0;
+  for (let i = 0; i < f0.length; i++) {
+    const j = (i + 1) % f0.length;
+    sa0 += f0[i][0] * f0[j][1] - f0[j][0] * f0[i][1];
+  }
+  sa0 *= 0.5;
+  const isBaseCW = sa0 < 0;
+  const area = Math.abs(sa0);
+  PIECE_AREA[pid] = area;
+
+  const seen = new Set();
+  const out = [];
+  for (const flipped of [false, true]) {
+    for (let rot = 0; rot < 8; rot++) {
+      const rawDirs = flipped
+        ? baseDirs.map(d => (4 - d + rot + 8) & 7)
+        : baseDirs.map(d => (d + rot) & 7);
+      const needRev = isBaseCW !== flipped;
+      const dirs = needRev ? rawDirs.slice().reverse().map(d => (d + 4) & 7) : rawDirs;
+      const verts = [[0, 0, 0, 0]];
+      for (let i = 0; i < dirs.length - 1; i++) {
+        verts.push(addPt(verts[verts.length - 1], EV_Z8[dirs[i]]));
+      }
+      let minV = verts[0];
+      for (let i = 1; i < verts.length; i++) {
+        const v = verts[i];
+        if (v[0] < minV[0] || (v[0] === minV[0] && (v[1] < minV[1] || (v[1] === minV[1] && (v[2] < minV[2] || (v[2] === minV[2] && v[3] < minV[3])))))) {
+          minV = v;
+        }
+      }
+      const sig = verts.map(v => ptKey(subPt(v, minV))).sort().join("|");
+      if (seen.has(sig)) continue;
+      seen.add(sig);
+
+      const n = verts.length;
+      const fv = verts.map(ptToF);
+      const vInfo = [];
+      let cx = 0, cy = 0;
+      for (let i = 0; i < n; i++) {
+        cx += fv[i][0]; cy += fv[i][1];
+        const dOut = dirs[i];
+        const dIn = (dirs[(i - 1 + n) % n] + 4) & 7;
+        const angOct = ((dIn - dOut + 8) & 7) || 8;
+        vInfo.push({ angOct, vp: verts[i], dOut, dIn });
+      }
+      out.push({ rot, flipped, verts, dirs, vInfo, area, cOff: [cx / n, cy / n] });
+    }
+  }
+  PIECE_ORIENTS[pid] = out;
+}
+
+// Precompute sorted Z8 scalar lookup for snapping user-placed floats
+const Z8_SCALARS = [];
+{
+  const seenS = new Set();
+  for (let a = -36; a <= 36; a++) {
+    for (let b = -28; b <= 28; b++) {
+      const val = (a + b * R2) * 0.5;
+      if (Math.abs(val) <= 17.5) {
+        const k = a + "," + b;
+        if (!seenS.has(k)) { seenS.add(k); Z8_SCALARS.push([val, a, b]); }
+      }
+    }
+  }
+  Z8_SCALARS.sort((u, v) => u[0] - v[0]);
+}
+
+function snapFloatToZ8Candidates(val) {
+  let lo = 0, hi = Z8_SCALARS.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (Z8_SCALARS[mid][0] < val) lo = mid + 1; else hi = mid;
+  }
+  const cands = [];
+  for (let j = Math.max(0, lo - 3); j <= Math.min(Z8_SCALARS.length - 1, lo + 3); j++) {
+    const err = Math.abs(Z8_SCALARS[j][0] - val);
+    if (err < 0.08) cands.push([err, Z8_SCALARS[j][1], Z8_SCALARS[j][2]]);
+  }
+  cands.sort((u, v) => u[0] - v[0]);
+  return cands;
+}
+
+function appPieceToZ8Entry(piece) {
+  const pid = piece.id | 0;
+  const def = PIECES_DEF.find(d => d[0] === pid);
+  if (!def) return null;
+  const baseDirs = def[1].split("").map(Number);
+  const pts0 = [[0, 0]];
+  for (let i = 0; i < baseDirs.length - 1; i++) {
+    const ev = EV_Z8[baseDirs[i]];
+    pts0.push([pts0[pts0.length - 1][0] + (ev[0] + ev[1] * R2) * 0.5, pts0[pts0.length - 1][1] + (ev[2] + ev[3] * R2) * 0.5]);
+  }
+  let cx0 = 0, cy0 = 0;
+  for (const p of pts0) { cx0 += p[0]; cy0 += p[1]; }
+  cx0 /= pts0.length; cy0 /= pts0.length;
+  const ang = (((piece.rot | 0) % 8 + 8) % 8) * Math.PI / 4;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  const wVerts = pts0.map(([lx, ly]) => {
+    const rx = piece.flipped ? -(lx - cx0) : (lx - cx0);
+    const ry = ly - cy0;
+    return [rx * ca - ry * sa + piece.x, rx * sa + ry * ca + piece.y];
+  });
+  const wSig = wVerts.map(p => Math.round(p[0] * 40) + "," + Math.round(p[1] * 40)).sort().join("|");
+
+  for (const ori of PIECE_ORIENTS[pid]) {
+    const xs = snapFloatToZ8Candidates(piece.x - ori.cOff[0]);
+    const ys = snapFloatToZ8Candidates(piece.y - ori.cOff[1]);
+    for (const [, ax, bx] of xs) {
+      for (const [, ay, by] of ys) {
+        if (((ax - ay) & 1) !== 0) continue; // enforce exact Z8 parity
+        const anchor = [ax, bx, ay, by];
+        const zpts = ori.verts.map(v => addPt(v, anchor));
+        const fpts = zpts.map(ptToF);
+        const fSig = fpts.map(p => Math.round(p[0] * 40) + "," + Math.round(p[1] * 40)).sort().join("|");
+        if (fSig === wSig) {
+          const af = ptToF(anchor);
+          return {
+            pid,
+            x: af[0] + ori.cOff[0],
+            y: af[1] + ori.cOff[1],
+            rot: ori.rot,
+            flipped: ori.flipped,
+            anchor,
+            pts: zpts,
+            dirs: ori.dirs
+          };
+        }
+      }
+    }
+  }
+  return null;
+}
+
+// Exact Z8 Boundary Chain Addition
+function lineProj(p, fam) {
+  const ax = p[0], bx = p[1], ay = p[2], by = p[3];
+  if (fam === 0) return [ay + "," + by, ax, bx];
+  if (fam === 2) return [ax + "," + bx, ay, by];
+  if (fam === 1) return [(ay - ax) + "," + (by - bx), ax + ay, bx + by];
+  return [(ax + ay) + "," + (bx + by), ay - ax, by - bx];
+}
+
+function lineUnproj(fam, la, lb, ta, tb) {
+  if (fam === 0) return [ta, tb, la, lb];
+  if (fam === 2) return [la, lb, ta, tb];
+  if (fam === 1) return [(ta - la) / 2, (tb - lb) / 2, (ta + la) / 2, (tb + lb) / 2];
+  return [(la - ta) / 2, (lb - tb) / 2, (la + ta) / 2, (lb + tb) / 2];
+}
+
+function addBoundaryChains(edgesList) {
+  const byLine = new Map();
+  for (let li = 0; li < edgesList.length; li++) {
+    const edges = edgesList[li];
+    for (let ei = 0; ei < edges.length; ei++) {
+      const e = edges[ei];
+      const d = e[2], fam = d & 3;
+      const pr1 = lineProj(e[0], fam);
+      const pr2 = lineProj(e[1], fam);
+      const key = fam + "|" + pr1[0];
+      let rec = byLine.get(key);
+      if (!rec) {
+        const comma = pr1[0].indexOf(",");
+        rec = { fam, la: Number(pr1[0].slice(0, comma)), lb: Number(pr1[0].slice(comma + 1)), segs: [] };
+        byLine.set(key, rec);
+      }
+      if (d < 4) rec.segs.push([pr1[1], pr1[2], pr2[1], pr2[2], 1]);
+      else       rec.segs.push([pr2[1], pr2[2], pr1[1], pr1[2], -1]);
+    }
+  }
+  const out = [];
+  for (const rec of byLine.values()) {
+    const ptMap = new Map();
+    for (const s of rec.segs) {
+      const k1 = s[0] + "," + s[1];
+      if (!ptMap.has(k1)) ptMap.set(k1, [s[0], s[1], s[0] + s[1] * R2]);
+      const k2 = s[2] + "," + s[3];
+      if (!ptMap.has(k2)) ptMap.set(k2, [s[2], s[3], s[2] + s[3] * R2]);
+    }
+    const pts = Array.from(ptMap.values()).sort((u, v) => u[2] - v[2]);
+    const idxMap = new Map();
+    for (let i = 0; i < pts.length; i++) idxMap.set(pts[i][0] + "," + pts[i][1], i);
+    const diff = new Int32Array(pts.length);
+    for (const s of rec.segs) {
+      diff[idxMap.get(s[0] + "," + s[1])] += s[4];
+      diff[idxMap.get(s[2] + "," + s[3])] -= s[4];
+    }
+    let curW = 0, runStart = 0, runW = 0;
+    const emit = (iEnd, w) => {
+      const pLo = lineUnproj(rec.fam, rec.la, rec.lb, pts[runStart][0], pts[runStart][1]);
+      const pHi = lineUnproj(rec.fam, rec.la, rec.lb, pts[iEnd][0], pts[iEnd][1]);
+      if (w > 0) { for (let r = 0; r < w; r++) out.push([pLo, pHi, rec.fam]); }
+      else       { for (let r = 0; r < -w; r++) out.push([pHi, pLo, rec.fam + 4]); }
+    };
+    for (let i = 0; i < pts.length - 1; i++) {
+      curW += diff[i];
+      if (curW !== runW) {
+        if (runW !== 0) emit(i, runW);
+        runStart = i;
+        runW = curW;
+      }
+    }
+    if (runW !== 0) emit(pts.length - 1, runW);
+  }
+  return out;
+}
+
+function reverseEdges(edges) {
+  const out = new Array(edges.length);
+  for (let i = 0; i < edges.length; i++) out[i] = [edges[i][1], edges[i][0], (edges[i][2] + 4) & 7];
+  return out;
+}
+
+function pieceEdgesAt(vertsRel, dirs, anchor) {
+  const n = vertsRel.length;
+  const pts = new Array(n);
+  for (let i = 0; i < n; i++) pts[i] = addPt(vertsRel[i], anchor);
+  const edges = new Array(n);
+  for (let i = 0; i < n; i++) edges[i] = [pts[i], pts[(i + 1) % n], dirs[i]];
+  return { edges, pts };
+}
+
+function chainLoops(edges) {
+  const outMap = new Map();
+  for (let i = 0; i < edges.length; i++) {
+    const k = ptKey(edges[i][0]);
+    let arr = outMap.get(k);
+    if (!arr) { arr = []; outMap.set(k, arr); }
+    arr.push(i);
+  }
+  const used = new Uint8Array(edges.length);
+  const loops = [];
+  for (let s = 0; s < edges.length; s++) {
+    if (used[s]) continue;
+    const lPts = [], lDirs = [];
+    let ci = s;
+    while (!used[ci]) {
+      used[ci] = 1;
+      const e = edges[ci];
+      lPts.push(e[0]);
+      lDirs.push(e[2]);
+      const nextList = outMap.get(ptKey(e[1]));
+      if (!nextList) break;
+      let bestIdx = -1, bestTurn = 99;
+      const revD = (e[2] + 4) & 7;
+      for (let j = 0; j < nextList.length; j++) {
+        const ni = nextList[j];
+        if (used[ni]) continue;
+        const turn = ((revD - edges[ni][2] + 8) & 7) || 8;
+        if (turn < bestTurn) { bestTurn = turn; bestIdx = ni; }
+      }
+      if (bestIdx < 0) break;
+      ci = bestIdx;
+    }
+    const n = lPts.length;
+    const fpts = new Array(n);
+    for (let i = 0; i < n; i++) fpts[i] = ptToF(lPts[i]);
+    let sa = 0;
+    for (let i = 0; i < n; i++) {
+      const j = (i + 1) % n;
+      sa += fpts[i][0] * fpts[j][1] - fpts[j][0] * fpts[i][1];
+    }
+    sa *= 0.5;
+    const corners = [];
+    for (let i = 0; i < n; i++) {
+      const dOut = lDirs[i];
+      const dIn = (lDirs[(i - 1 + n) % n] + 4) & 7;
+      const angOct = ((dIn - dOut + 8) & 7) || 8;
+      if (angOct === 4) continue;
+      corners.push({ angOct, pt: lPts[i], dOut, dIn, r: Math.hypot(fpts[i][0], fpts[i][1]) });
+    }
+    loops.push({ sa, pts: lPts, dirs: lDirs, corners, fpts });
+  }
+  return loops;
+}
+
+function hasFatalTrap(loops) {
+  for (let i = 0; i < loops.length; i++) {
+    const l = loops[i];
+    if (l.sa > 0 && l.sa < 0.68) return true;
+    for (let j = 0; j < l.corners.length; j++) {
+      if (l.corners[j].angOct === 0) return true;
+    }
+  }
+  return false;
+}
+
+function pickTargetCorner(loops) {
+  let totArea = 0;
+  const pockets = [];
+  for (const l of loops) {
+    totArea += l.sa;
+    if (l.sa > 0 && !ptInPolyStrict(0, 0, l.fpts)) pockets.push(l);
+  }
+  if (pockets.length > 0) {
+    pockets.sort((a, b) => {
+      const da = Math.round(a.sa * 100) - Math.round(b.sa * 100);
+      if (da !== 0) return da;
+      const d1 = (a.fpts[0][0] - 1) ** 2 + (a.fpts[0][1] + 4) ** 2;
+      const d2 = (b.fpts[0][0] - 1) ** 2 + (b.fpts[0][1] + 4) ** 2;
+      return d1 - d2;
+    });
+    const comp = pockets[0];
+    const c = comp.corners.slice().sort((a, b) => (a.angOct - b.angOct) || (a.r - b.r))[0];
+    return { corner: c, maxArea: comp.sa, isPocket: true };
+  }
+  let bestTrap = null, bestHole = null, bestAny = null;
+  for (const l of loops) {
+    const isHole = l.sa < 0;
+    for (const c of l.corners) {
+      if (c.angOct <= 2) {
+        if (!bestTrap || c.angOct < bestTrap.angOct || (c.angOct === bestTrap.angOct && c.r < bestTrap.r)) bestTrap = c;
+      }
+      if (isHole) {
+        if (!bestHole || c.angOct < bestHole.angOct || (c.angOct === bestHole.angOct && c.r < bestHole.r)) bestHole = c;
+      }
+      if (!bestAny || c.angOct < bestAny.angOct || (c.angOct === bestAny.angOct && c.r < bestAny.r)) bestAny = c;
+    }
+  }
+  return { corner: bestTrap || bestHole || bestAny, maxArea: totArea / 8, isPocket: false };
+}
+
+function fillRegionZ8(initEdges, initPlacedPolys, LIn, LOut, trayCounts, rng, opts) {
+  const allowBorrow = opts.allowBorrow !== false;
+  const maxNodes = opts.maxNodes || 400;
+  const randomFirstCollar = !!opts.randomFirstCollar;
+  let nodes = 0;
+
+  function bt(remEdges, placedPolys, tray, borrowed, placed, depth) {
+    nodes++;
+    if (nodes > maxNodes) return null;
+    if (remEdges.length === 0) return { placed: placed.slice(), tray: Object.assign({}, tray), borrowed: Object.assign({}, borrowed) };
+    const loops = chainLoops(remEdges);
+    let remArea = 0;
+    for (const l of loops) remArea += l.sa;
+    if (remArea < 0.2) return { placed: placed.slice(), tray: Object.assign({}, tray), borrowed: Object.assign({}, borrowed) };
+    if (hasFatalTrap(loops)) return null;
+
+    const { corner, maxArea, isPocket } = pickTargetCorner(loops);
+    if (!corner) return null;
+    const remSliceArea = remArea / 8;
+
+    const specs = [];
+    for (const pid of ALL_PIDS) {
+      if ((tray[pid] || 0) > 0) specs.push([false, pid]);
+    }
+    if (allowBorrow) {
+      for (const gpid of [23, 27]) {
+        if ((tray[gpid] || 0) <= 0) specs.push([true, gpid]);
+      }
+    }
+
+    const mainMoves = [], glueMoves = [];
+    for (const [isB, pid] of specs) {
+      const pa = PIECE_AREA[pid];
+      if (pa > remSliceArea + 0.05 || (isPocket && pa > maxArea + 0.05)) continue;
+      const oris = PIECE_ORIENTS[pid];
+      for (let oi = 0; oi < oris.length; oi++) {
+        const ori = oris[oi];
+        for (let vi = 0; vi < ori.vInfo.length; vi++) {
+          const v = ori.vInfo[vi];
+          if (v.angOct > corner.angOct || (v.dOut !== corner.dOut && v.dIn !== corner.dIn)) continue;
+          const anchor = subPt(corner.pt, v.vp);
+          const exactCorner = (v.dOut === corner.dOut && v.dIn === corner.dIn && v.angOct === corner.angOct);
+          if (randomFirstCollar && depth === 0) {
+            mainMoves.push({ sc: rng() * 10, isB, pid, anchor, ori, pa });
+          } else {
+            let sc = rng() * 2.2 - (exactCorner ? 2.5 : 0);
+            if (pid <= 21) {
+              sc -= 3.5 + pa * 0.5 + ([20, 1, 5, 2, 6, 12].includes(pid) ? 1.5 : 0);
+              mainMoves.push({ sc, isB, pid, anchor, ori, pa });
+            } else if (pid === 24 || pid === 25 || pid === 26) {
+              sc -= 1.8;
+              mainMoves.push({ sc, isB, pid, anchor, ori, pa });
+            } else {
+              if (isB) sc += 10;
+              glueMoves.push({ sc, isB, pid, anchor, ori, pa });
+            }
+          }
+        }
+      }
+    }
+    mainMoves.sort((a, b) => a.sc - b.sc);
+    glueMoves.sort((a, b) => a.sc - b.sc);
+
+    const groups = [[mainMoves, 6], [glueMoves, 4]];
+    for (const [grp, limit] of groups) {
+      let tried = 0;
+      for (let mi = 0; mi < grp.length; mi++) {
+        const mv = grp[mi];
+        const { edges: edges0, pts: pts0 } = pieceEdgesAt(mv.ori.verts, mv.ori.dirs, mv.anchor);
+        const f0 = pts0.map(ptToF);
+        if (!inRegOct(f0, LOut)) continue;
+        const bb0 = bboxOf(f0);
+        if (!outsideRegOct(f0, bb0, LIn)) continue;
+
+        const rotsF = [f0], rotsBB = [bb0], rotsEdges = [edges0];
+        let okOv = true;
+        for (let k = 1; k < 8; k++) {
+          const pk = pts0.map(p => rot45Pt(p, k));
+          const fk = pk.map(ptToF);
+          const bbk = bboxOf(fk);
+          if (polysOverlap(f0, bb0, fk, bbk)) { okOv = false; break; }
+          const nv = pk.length;
+          const ek = new Array(nv);
+          for (let j = 0; j < nv; j++) ek[j] = [pk[j], pk[(j + 1) % nv], (mv.ori.dirs[j] + k) & 7];
+          rotsF.push(fk); rotsBB.push(bbk); rotsEdges.push(ek);
+        }
+        if (!okOv) continue;
+        for (let pi = 0; pi < placedPolys.length; pi++) {
+          if (polysOverlap(f0, bb0, placedPolys[pi][0], placedPolys[pi][1])) { okOv = false; break; }
+        }
+        if (!okOv) continue;
+
+        const subList = [remEdges];
+        for (let k = 0; k < 8; k++) subList.push(reverseEdges(rotsEdges[k]));
+        const nxtEdges = addBoundaryChains(subList);
+        tried++;
+
+        const af = ptToF(mv.anchor);
+        const entry = {
+          pid: mv.pid,
+          x: af[0] + mv.ori.cOff[0],
+          y: af[1] + mv.ori.cOff[1],
+          rot: mv.ori.rot,
+          flipped: mv.ori.flipped,
+          anchor: mv.anchor,
+          pts: pts0,
+          dirs: mv.ori.dirs
+        };
+        if (mv.isB) borrowed[mv.pid] = (borrowed[mv.pid] || 0) + 1;
+        else tray[mv.pid]--;
+        placed.push(entry);
+        const nextPolys = placedPolys.concat(rotsF.map((fk, idx) => [fk, rotsBB[idx]]));
+
+        const res = bt(nxtEdges, nextPolys, tray, borrowed, placed, depth + 1);
+        if (res) return res;
+
+        placed.pop();
+        if (mv.isB) borrowed[mv.pid]--;
+        else tray[mv.pid]++;
+        if (tried >= limit || nodes > maxNodes) break;
+      }
+    }
+    return null;
+  }
+
+  return bt(initEdges, initPlacedPolys.slice(), Object.assign({}, trayCounts), {}, [], 0);
+}
+
+// Phase 4: Exact Z8 Cavity Solver & Locked-Aware Debt Repair
+function buildBoardGraphZ8(entries) {
+  const board = [];
+  const edgeOwners = new Map();
+  for (let oi = 0; oi < entries.length; oi++) {
+    const e = entries[oi];
+    const n = e.pts.length;
+    for (let k = 0; k < 8; k++) {
+      const pk = e.pts.map(p => rot45Pt(p, k));
+      const dk = e.dirs.map(d => (d + k) & 7);
+      const fk = pk.map(ptToF);
+      const bbk = bboxOf(fk);
+      const ek = new Array(n);
+      const bi = board.length;
+      for (let i = 0; i < n; i++) {
+        const p1 = pk[i], p2 = pk[(i + 1) % n];
+        ek[i] = [p1, p2, dk[i]];
+        const k1 = ptKey(p1), k2 = ptKey(p2);
+        const uk = k1 < k2 ? (k1 + "|" + k2) : (k2 + "|" + k1);
+        let arr = edgeOwners.get(uk);
+        if (!arr) { arr = []; edgeOwners.set(uk, arr); }
+        arr.push(bi);
+      }
+      board.push({ oi, k, pk, dk, fk, bbk, ek });
+    }
+  }
+  const adj = Array.from({ length: board.length }, () => []);
+  const adjSet = Array.from({ length: board.length }, () => new Set());
+  for (const owners of edgeOwners.values()) {
+    if (owners.length >= 2) {
+      for (let a = 0; a < owners.length; a++) {
+        for (let b = a + 1; b < owners.length; b++) {
+          const u = owners[a], v = owners[b];
+          if (!adjSet[u].has(v)) { adjSet[u].add(v); adj[u].push(v); }
+          if (!adjSet[v].has(u)) { adjSet[v].add(u); adj[v].push(u); }
+        }
+      }
+    }
+  }
+  return { board, adj };
+}
+
+function edgeSetSig(edges) {
+  return edges.map(e => ptKey(e[0]) + ">" + ptKey(e[1])).sort().join(";");
+}
+
+function solveCavityZ8(cavEdges, cavF, cavBB, poolCounts, rng, targetPid, forbidSig, maxNodes) {
+  let nodes = 0;
+  const dead = new Set();
+
+  function bt(remEdges, placedFBB, counts, placed, hasTarget) {
+    nodes++;
+    if (nodes > maxNodes) return null;
+    if (remEdges.length === 0) {
+      if (targetPid !== null && !hasTarget) return null;
+      if (targetPid === null) {
+        for (const p of ALL_PIDS) if ((counts[p] || 0) > 0) return null;
+      }
+      if (forbidSig) {
+        const ss = placed.map(e => e.pid + ":" + Math.round(e.x * 20) + "," + Math.round(e.y * 20)).sort().join("|");
+        if (ss === forbidSig) return null;
+      }
+      return placed.slice();
+    }
+    const loops = chainLoops(remEdges);
+    let remArea = 0;
+    const pos = [];
+    for (const l of loops) { remArea += l.sa; if (l.sa > 0) pos.push(l); }
+    if (remArea < 0.15) {
+      if (targetPid !== null && !hasTarget) return null;
+      if (targetPid === null) {
+        for (const p of ALL_PIDS) if ((counts[p] || 0) > 0) return null;
+      }
+      return placed.slice();
+    }
+    const avail = [];
+    let availArea = 0, minA = 99;
+    for (const p of ALL_PIDS) {
+      const c = counts[p] || 0;
+      if (c > 0) {
+        avail.push(p);
+        availArea += PIECE_AREA[p] * c;
+        if (PIECE_AREA[p] < minA) minA = PIECE_AREA[p];
+      }
+    }
+    if (avail.length === 0 || availArea < remArea - 0.03) return null;
+    if (targetPid !== null && !hasTarget) {
+      if ((counts[targetPid] || 0) <= 0 || PIECE_AREA[targetPid] > remArea + 0.03) return null;
+    }
+    if (pos.length === 0) return null;
+    for (const l of pos) if (l.sa < minA - 0.02) return null;
+
+    const sk = edgeSetSig(remEdges) + "#" + (hasTarget ? 1 : 0) + "#" + avail.map(p => p + ":" + counts[p]).join(",");
+    if (dead.has(sk)) return null;
+
+    let comp = pos[0];
+    for (let i = 1; i < pos.length; i++) if (pos[i].sa < comp.sa) comp = pos[i];
+    if (comp.corners.length === 0) { dead.add(sk); return null; }
+    let corner = comp.corners[0];
+    for (let i = 1; i < comp.corners.length; i++) if (comp.corners[i].angOct < corner.angOct) corner = comp.corners[i];
+    if (corner.angOct === 0) { dead.add(sk); return null; }
+
+    const cands = [];
+    for (const pid of avail) {
+      const pa = PIECE_AREA[pid];
+      if (pa > comp.sa + 0.03) continue;
+      for (const ori of PIECE_ORIENTS[pid]) {
+        for (const v of ori.vInfo) {
+          if (v.angOct > corner.angOct || (v.dOut !== corner.dOut && v.dIn !== corner.dIn)) continue;
+          const prio = (targetPid !== null && !hasTarget && pid === targetPid) ? -12 : (-pa * 0.4);
+          cands.push({ sc: prio + rng() * 0.6, pid, anchor: subPt(corner.pt, v.vp), ori, pa });
+        }
+      }
+    }
+    cands.sort((a, b) => a.sc - b.sc);
+
+    for (const mv of cands) {
+      const { edges: edges0, pts: pts0 } = pieceEdgesAt(mv.ori.verts, mv.ori.dirs, mv.anchor);
+      const f0 = pts0.map(ptToF);
+      const bb0 = bboxOf(f0);
+      if (bb0[0] < cavBB[0] - 1e-4 || bb0[2] > cavBB[2] + 1e-4 || bb0[1] < cavBB[1] - 1e-4 || bb0[3] > cavBB[3] + 1e-4) continue;
+      let ov = false;
+      for (let i = 0; i < placedFBB.length; i++) {
+        if (polysOverlap(f0, bb0, placedFBB[i][0], placedFBB[i][1])) { ov = true; break; }
+      }
+      if (ov) continue;
+
+      const n0 = f0.length, nc = cavF.length;
+      let outOk = true;
+      for (let i = 0; i < n0 && outOk; i++) {
+        const ax = f0[i][0], ay = f0[i][1], bx = f0[(i + 1) % n0][0], by = f0[(i + 1) % n0][1];
+        for (let j = 0; j < nc; j++) {
+          if (segsCrossStrict(ax, ay, bx, by, cavF[j][0], cavF[j][1], cavF[(j + 1) % nc][0], cavF[(j + 1) % nc][1])) {
+            outOk = false; break;
+          }
+        }
+      }
+      if (!outOk) continue;
+      for (let i = 0; i < n0; i++) {
+        const x1 = f0[i][0], y1 = f0[i][1], x2 = f0[(i + 1) % n0][0], y2 = f0[(i + 1) % n0][1];
+        const edx = x2 - x1, edy = y2 - y1, edl = Math.hypot(edx, edy);
+        if (!ptInPolyStrict(0.5 * (x1 + x2) - 0.03 * edy / edl, 0.5 * (y1 + y2) + 0.03 * edx / edl, cavF)) {
+          outOk = false; break;
+        }
+      }
+      if (!outOk) continue;
+
+      const nxtEdges = addBoundaryChains([remEdges, reverseEdges(edges0)]);
+      let nxtArea = 0;
+      for (const l of chainLoops(nxtEdges)) nxtArea += l.sa;
+      if (Math.abs(nxtArea - (remArea - mv.pa)) > 0.03) continue;
+
+      const af = ptToF(mv.anchor);
+      const entry = {
+        pid: mv.pid,
+        x: af[0] + mv.ori.cOff[0],
+        y: af[1] + mv.ori.cOff[1],
+        rot: mv.ori.rot,
+        flipped: mv.ori.flipped,
+        anchor: mv.anchor,
+        pts: pts0,
+        dirs: mv.ori.dirs
+      };
+      counts[mv.pid]--;
+      placed.push(entry);
+      const res = bt(nxtEdges, placedFBB.concat([[f0, bb0]]), counts, placed, hasTarget || mv.pid === targetPid);
+      if (res) return res;
+      placed.pop();
+      counts[mv.pid]++;
+      if (nodes > maxNodes) return null;
+    }
+    dead.add(sk);
+    return null;
+  }
+
+  return bt(cavEdges, [], Object.assign({}, poolCounts), [], false);
+}
+
+function computeDebt(entries) {
+  const cur = {};
+  for (const e of entries) cur[e.pid] = (cur[e.pid] || 0) + 1;
+  const miss = {}, exc = {};
+  let missTot = 0, excTot = 0;
+  for (const pid of ALL_PIDS) {
+    const d = EXPECTED_COUNTS[pid] - (cur[pid] || 0);
+    if (d > 0) { miss[pid] = d; missTot += d; }
+    else if (d < 0) { exc[pid] = -d; excTot -= d; }
+  }
+  return { miss, exc, missTot, excTot };
+}
+
+function cavityIsC8Disjoint(loopPts, cavF, cavBB) {
+  for (let m = 1; m < 8; m++) {
+    const rf = loopPts.map(p => ptToF(rot45Pt(p, m)));
+    if (polysOverlap(cavF, cavBB, rf, bboxOf(rf))) return false;
+  }
+  return true;
+}
+
+function repairDebtZ8(entries, lockedCount, rng, maxIters) {
+  let cur = entries.slice();
+  let d = computeDebt(cur);
+  if (d.missTot === 0 && d.excTot === 0) return { entries: cur, ok: true };
+  let { board, adj } = buildBoardGraphZ8(cur);
+
+  for (let iter = 0; iter < maxIters; iter++) {
+    d = computeDebt(cur);
+    if (d.missTot === 0 && d.excTot === 0) return { entries: cur, ok: true };
+
+    const missPids = Object.keys(d.miss).map(Number).sort((a, b) => {
+      const ta = a <= 21 ? 0 : (a === 24 || a === 25 || a === 26 ? 1 : 2);
+      const tb = b <= 21 ? 0 : (b === 24 || b === 25 || b === 26 ? 1 : 2);
+      return (ta - tb) || (PIECE_AREA[b] - PIECE_AREA[a]);
+    });
+    const targetPid = missPids[0];
+    const tArea = PIECE_AREA[targetPid];
+
+    const excNodes = [];
+    for (let i = 0; i < board.length; i++) {
+      const oi = board[i].oi;
+      if (oi >= lockedCount && d.exc[cur[oi].pid] > 0) excNodes.push(i);
+    }
+    if (excNodes.length === 0) break;
+
+    let improved = false;
+    for (let tr = 0; tr < 20; tr++) {
+      const start = excNodes[Math.floor(rng() * excNodes.length)];
+      const kSize = 3 + Math.floor(rng() * 6);
+      const chosen = [start];
+      const usedO = new Set([board[start].oi]);
+      const frontier = adj[start].filter(c => board[c].oi >= lockedCount);
+      while (chosen.length < kSize && frontier.length > 0) {
+        // Prefer excess neighbors
+        for (let i = frontier.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          const tmp = frontier[i]; frontier[i] = frontier[j]; frontier[j] = tmp;
+        }
+        frontier.sort((a, b) => (d.exc[cur[board[a].oi].pid] > 0 ? 0 : 1) - (d.exc[cur[board[b].oi].pid] > 0 ? 0 : 1));
+        let nxt = -1;
+        for (let i = 0; i < frontier.length; i++) {
+          const c = frontier[i];
+          if (!usedO.has(board[c].oi) && board[c].oi >= lockedCount) { nxt = c; break; }
+        }
+        if (nxt < 0) break;
+        chosen.push(nxt);
+        usedO.add(board[nxt].oi);
+        for (const nb of adj[nxt]) if (board[nb].oi >= lockedCount) frontier.push(nb);
+      }
+
+      const cavEdges = addBoundaryChains(chosen.map(i => board[i].ek));
+      const loops = chainLoops(cavEdges);
+      if (loops.length !== 1 || loops[0].sa < tArea - 0.02) continue;
+      const cavF = loops[0].fpts, cavBB = bboxOf(cavF);
+      if (!cavityIsC8Disjoint(loops[0].pts, cavF, cavBB)) continue;
+
+      const oc = {};
+      let hasExc = false;
+      for (const oi of usedO) {
+        const p = cur[oi].pid;
+        oc[p] = (oc[p] || 0) + 1;
+        if (d.exc[p] > 0) hasExc = true;
+      }
+      if (!hasExc) continue;
+
+      const repPool = Object.assign({}, oc);
+      for (const pid of Object.keys(d.miss)) repPool[pid] = (repPool[pid] || 0) + d.miss[pid];
+
+      const sol = solveCavityZ8(cavEdges, cavF, cavBB, repPool, rng, targetPid, null, 700);
+      if (sol) {
+        const nextCur = cur.slice(0, lockedCount);
+        for (let idx = lockedCount; idx < cur.length; idx++) if (!usedO.has(idx)) nextCur.push(cur[idx]);
+        for (const s of sol) nextCur.push(s);
+        cur = nextCur;
+        ({ board, adj } = buildBoardGraphZ8(cur));
+        improved = true;
+        break;
+      }
+    }
+
+    if (!improved) {
+      // Local shuffle around excess nodes to regroup small glue pieces
+      for (let tr = 0; tr < 10; tr++) {
+        const start = excNodes[Math.floor(rng() * excNodes.length)];
+        const chosen = [start];
+        const usedO = new Set([board[start].oi]);
+        const frontier = adj[start].filter(c => board[c].oi >= lockedCount);
+        const kSize = 5 + Math.floor(rng() * 3);
+        while (chosen.length < kSize && frontier.length > 0) {
+          const j = Math.floor(rng() * frontier.length);
+          const c = frontier[j];
+          frontier[j] = frontier[frontier.length - 1]; frontier.pop();
+          if (!usedO.has(board[c].oi) && board[c].oi >= lockedCount) {
+            chosen.push(c); usedO.add(board[c].oi);
+            for (const nb of adj[c]) if (board[nb].oi >= lockedCount) frontier.push(nb);
+          }
+        }
+        const cavEdges = addBoundaryChains(chosen.map(i => board[i].ek));
+        const loops = chainLoops(cavEdges);
+        if (loops.length !== 1) continue;
+        const cavF = loops[0].fpts, cavBB = bboxOf(cavF);
+        if (!cavityIsC8Disjoint(loops[0].pts, cavF, cavBB)) continue;
+        const oc = {};
+        for (const oi of usedO) oc[cur[oi].pid] = (oc[cur[oi].pid] || 0) + 1;
+        const forbid = chosen.map(i => {
+          const e = cur[board[i].oi];
+          return e.pid + ":" + Math.round(e.x * 20) + "," + Math.round(e.y * 20);
+        }).sort().join("|");
+        const sol = solveCavityZ8(cavEdges, cavF, cavBB, oc, rng, null, forbid, 500);
+        if (sol) {
+          const nextCur = cur.slice(0, lockedCount);
+          for (let idx = lockedCount; idx < cur.length; idx++) if (!usedO.has(idx)) nextCur.push(cur[idx]);
+          for (const s of sol) nextCur.push(s);
+          cur = nextCur;
+          ({ board, adj } = buildBoardGraphZ8(cur));
+          break;
+        }
+      }
+    }
+  }
+  d = computeDebt(cur);
+  return { entries: cur, ok: d.missTot === 0 && d.excTot === 0 };
+}
+
+function polishCrossWall(entries, rng, steps) {
+  let cur = entries.slice();
+  let { board, adj } = buildBoardGraphZ8(cur);
+  for (let s = 0; s < steps; s++) {
+    for (let tr = 0; tr < 12; tr++) {
+      const start = Math.floor(rng() * board.length);
+      const chosen = [start];
+      const usedO = new Set([board[start].oi]);
+      const frontier = adj[start].slice();
+      const kSize = 6 + Math.floor(rng() * 4);
+      while (chosen.length < kSize && frontier.length > 0) {
+        const j = Math.floor(rng() * frontier.length);
+        const c = frontier[j];
+        frontier[j] = frontier[frontier.length - 1]; frontier.pop();
+        if (!usedO.has(board[c].oi)) {
+          chosen.push(c); usedO.add(board[c].oi);
+          for (const nb of adj[c]) frontier.push(nb);
+        }
+      }
+      if (chosen.length < 5) continue;
+      const cavEdges = addBoundaryChains(chosen.map(i => board[i].ek));
+      const loops = chainLoops(cavEdges);
+      if (loops.length !== 1) continue;
+      const cavF = loops[0].fpts, cavBB = bboxOf(cavF);
+      if (!cavityIsC8Disjoint(loops[0].pts, cavF, cavBB)) continue;
+      const oc = {};
+      for (const oi of usedO) oc[cur[oi].pid] = (oc[cur[oi].pid] || 0) + 1;
+      const forbid = chosen.map(i => {
+        const e = cur[board[i].oi];
+        return e.pid + ":" + Math.round(e.x * 20) + "," + Math.round(e.y * 20);
+      }).sort().join("|");
+      const sol = solveCavityZ8(cavEdges, cavF, cavBB, oc, rng, null, forbid, 650);
+      if (sol) {
+        cur = cur.filter((_, idx) => !usedO.has(idx)).concat(sol);
+        ({ board, adj } = buildBoardGraphZ8(cur));
+        break;
+      }
+    }
+  }
+  return cur;
+}
+
+function verifyExact561(entries) {
+  if (entries.length !== 70) return false;
+  const d = computeDebt(entries);
+  if (d.missTot !== 0 || d.excTot !== 0) return false;
+  const allEdges = [makeRegOctEdges(13), reverseEdges(makeRegOctEdges(1))];
+  for (const e of entries) {
+    const n = e.pts.length;
+    for (let k = 0; k < 8; k++) {
+      const pk = e.pts.map(p => rot45Pt(p, k));
+      const ek = new Array(n);
+      for (let i = 0; i < n; i++) ek[i] = [pk[i], pk[(i + 1) % n], (e.dirs[i] + k) & 7];
+      allEdges.push(reverseEdges(ek));
+    }
+  }
+  const rem = addBoundaryChains(allEdges);
+  return rem.length === 0;
+}
+
+function toOutputPieces(entries, lockedCount) {
+  const locked = entries.slice(0, lockedCount).map(e => ({
+    id: e.pid, x: +e.x.toFixed(6), y: +e.y.toFixed(6), rot: e.rot, flipped: e.flipped, isNew: false
+  }));
+  const added = entries.slice(lockedCount)
+    .slice()
+    .sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y))
+    .map(e => ({
+      id: e.pid, x: +e.x.toFixed(6), y: +e.y.toFixed(6), rot: e.rot, flipped: e.flipped, isNew: true
+    }));
+  return locked.concat(added);
+}
+
+function runGenerate(style, seed) {
+  const rng = makeRng(seed);
+  const pools = {
+    shells:  [[3, 5, 7, 9, 11, 13], [3, 7, 9, 11, 13], [3, 9, 11, 13], [5, 9, 11, 13]],
+    organic: [[5, 9, 13], [7, 11, 13], [7, 13], [5, 11, 13]],
+    core:    [[3, 7, 11, 13], [3, 9, 13], [3, 5, 9, 13]],
+    mix:     [[3, 5, 7, 9, 11, 13], [3, 7, 9, 11, 13], [3, 9, 11, 13], [5, 9, 11, 13], [5, 9, 13], [7, 11, 13], [7, 13]]
+  };
+  const schedPool = pools[style] || pools.mix;
+
+  for (let att = 1; att <= 12; att++) {
+    const sched = schedPool[Math.floor(rng() * schedPool.length)];
+    self.postMessage({ type: "progress", text: "Attempt " + att + " · Shells [" + sched.join("→") + "]" });
+    let tray = Object.assign({}, EXPECTED_COUNTS);
+    let placedTot = [];
+    let prevL = 1;
+    let okCover = true;
+
+    for (let si = 0; si < sched.length; si++) {
+      const LTgt = sched[si];
+      const shEdges = addBoundaryChains([makeRegOctEdges(LTgt), reverseEdges(makeRegOctEdges(prevL))]);
+      let res = null;
+      for (let r = 0; r < 3; r++) {
+        res = fillRegionZ8(shEdges, [], prevL, LTgt, tray, rng, {
+          allowBorrow: true,
+          maxNodes: 360,
+          randomFirstCollar: si === 0
+        });
+        if (res) break;
+      }
+      if (!res) { okCover = false; break; }
+      placedTot = placedTot.concat(res.placed);
+      tray = res.tray;
+      prevL = LTgt;
+    }
+    if (!okCover) continue;
+
+    self.postMessage({ type: "progress", text: "Phase 4 · Interior swap repair..." });
+    const rep = repairDebtZ8(placedTot, 0, rng, 100);
+    if (!rep.ok) continue;
+
+    let finalEntries = rep.entries;
+    if (style === "organic" || (style === "mix" && rng() < 0.6)) {
+      self.postMessage({ type: "progress", text: "Polishing organic cross-wall seams..." });
+      finalEntries = polishCrossWall(finalEntries, rng, style === "organic" ? 4 : 2);
+    }
+
+    if (verifyExact561(finalEntries)) {
+      self.postMessage({
+        type: "done",
+        mode: "generate",
+        pieces: toOutputPieces(finalEntries, 0),
+        info: "Zero-seed verified · [" + sched.join("→") + "]"
+      });
+      return;
+    }
+  }
+  self.postMessage({ type: "error", message: "Solver timed out after 12 attempts. Tap Generate New to try again." });
+}
+
+function runComplete(userPiecesRaw, seed) {
+  const rng = makeRng(seed);
+  self.postMessage({ type: "progress", text: "Validating & snapping " + userPiecesRaw.length + " placed pieces..." });
+
+  const userEntries = [];
+  for (const p of userPiecesRaw) {
+    if (p.id === 0) continue;
+    const z = appPieceToZ8Entry(p);
+    if (!z) {
+      self.postMessage({ type: "error", message: "Piece #" + p.id + " is off the exact lattice. Snap it neatly to Center #0 or another piece and try again." });
+      return;
+    }
+    userEntries.push(z);
+  }
+
+  if (userEntries.length === 0) {
+    runGenerate("mix", seed);
+    return;
+  }
+
+  const baseTray = Object.assign({}, EXPECTED_COUNTS);
+  for (const e of userEntries) baseTray[e.pid]--;
+  for (const pid of ALL_PIDS) {
+    if (baseTray[pid] < 0) {
+      self.postMessage({ type: "error", message: "Too many copies of Piece #" + pid + " placed on board." });
+      return;
+    }
+  }
+
+  // Check pairwise + C8 overlap & bounds of user pieces
+  const userPolys8 = [];
+  const userEdges8 = [];
+  for (let ui = 0; ui < userEntries.length; ui++) {
+    const e = userEntries[ui];
+    const f0 = e.pts.map(ptToF), bb0 = bboxOf(f0);
+    if (!inRegOct(f0, 13) || !outsideRegOct(f0, bb0, 1)) {
+      self.postMessage({ type: "error", message: "Piece #" + e.pid + " crosses the Center #0 or Side-13 boundary." });
+      return;
+    }
+    const nv = e.pts.length;
+    for (let k = 0; k < 8; k++) {
+      const pk = e.pts.map(p => rot45Pt(p, k));
+      const fk = pk.map(ptToF), bbk = bboxOf(fk);
+      if (k > 0 && polysOverlap(f0, bb0, fk, bbk)) {
+        self.postMessage({ type: "error", message: "Piece #" + e.pid + " overlaps its own 8-way mirror copy." });
+        return;
+      }
+      for (const [pf, pbb] of userPolys8) {
+        if (k === 0 && polysOverlap(f0, bb0, pf, pbb)) {
+          self.postMessage({ type: "error", message: "Two placed pieces overlap (involving #" + e.pid + "). Fix overlaps first." });
+          return;
+        }
+      }
+      const ek = new Array(nv);
+      for (let i = 0; i < nv; i++) ek[i] = [pk[i], pk[(i + 1) % nv], (e.dirs[i] + k) & 7];
+      userPolys8.push([fk, bbk]);
+      userEdges8.push(ek);
+    }
+  }
+
+  // Smallest enclosing milestone octagon
+  let LFirst = 13;
+  for (const L of [3, 5, 7, 9, 11, 13]) {
+    if (userEntries.every(e => inRegOct(e.pts.map(ptToF), L))) { LFirst = L; break; }
+  }
+
+  const rest = [5, 7, 9, 11].filter(L => L > LFirst);
+  const schedules = LFirst === 13 ? [[13]] : [[LFirst].concat(rest, [13])];
+  if (rest.length >= 2) {
+    schedules.push([LFirst, rest[rest.length - 1], 13]);
+    schedules.push([LFirst, rest[0], 13]);
+  }
+  if (LFirst < 13) schedules.push([LFirst, 13]);
+
+  const lockedCount = userEntries.length;
+  let lastCoveredCandidate = null;
+
+  for (let att = 0; att < 8; att++) {
+    const sched = schedules[att % schedules.length];
+    self.postMessage({ type: "progress", text: "Completing from L=" + LFirst + " (attempt " + (att + 1) + ")..." });
+    let tray = Object.assign({}, baseTray);
+    let placedNew = [];
+    let okCover = true;
+
+    const initEdges = addBoundaryChains(
+      [makeRegOctEdges(LFirst), reverseEdges(makeRegOctEdges(1))].concat(userEdges8.map(reverseEdges))
+    );
+    if (initEdges.length > 0) {
+      let res = null;
+      for (let r = 0; r < 3; r++) {
+        res = fillRegionZ8(initEdges, userPolys8, 1, LFirst, tray, rng, {
+          allowBorrow: true,
+          maxNodes: LFirst >= 11 ? 700 : 450
+        });
+        if (res) break;
+      }
+      if (!res) continue;
+      placedNew = placedNew.concat(res.placed);
+      tray = res.tray;
+    }
+
+    let prevL = LFirst;
+    for (let si = 1; si < sched.length; si++) {
+      const LTgt = sched[si];
+      const shEdges = addBoundaryChains([makeRegOctEdges(LTgt), reverseEdges(makeRegOctEdges(prevL))]);
+      let res = null;
+      for (let r = 0; r < 3; r++) {
+        res = fillRegionZ8(shEdges, [], prevL, LTgt, tray, rng, { allowBorrow: true, maxNodes: 450 });
+        if (res) break;
+      }
+      if (!res) { okCover = false; break; }
+      placedNew = placedNew.concat(res.placed);
+      tray = res.tray;
+      prevL = LTgt;
+    }
+    if (!okCover) continue;
+
+    const fullCand = userEntries.concat(placedNew);
+    lastCoveredCandidate = fullCand;
+    self.postMessage({ type: "progress", text: "Repairing remaining pieces (keeping yours locked)..." });
+    const repStrict = repairDebtZ8(fullCand, lockedCount, rng, 110);
+    if (repStrict.ok && verifyExact561(repStrict.entries)) {
+      self.postMessage({
+        type: "done",
+        mode: "complete",
+        pieces: toOutputPieces(repStrict.entries, lockedCount),
+        info: "Completed · all " + lockedCount + " of your pieces locked"
+      });
+      return;
+    }
+  }
+
+  // Assisted fallback: if a tight user deadlock prevented strict locking, allow interior swaps across all pieces
+  if (lastCoveredCandidate) {
+    self.postMessage({ type: "progress", text: "Strict lock deadlocked · trying assisted interior swap..." });
+    const repFlex = repairDebtZ8(lastCoveredCandidate, 0, rng, 120);
+    if (repFlex.ok && verifyExact561(repFlex.entries)) {
+      self.postMessage({
+        type: "done",
+        mode: "complete-assisted",
+        pieces: toOutputPieces(repFlex.entries, 0),
+        info: "Completed (assisted interior swap · Undo available)"
+      });
+      return;
+    }
+  }
+
+  self.postMessage({ type: "error", message: "Could not finish from this layout (tight geometric trap). Try removing 1–2 outer pieces and tap Complete again." });
+}
+
+self.onmessage = function (ev) {
+  const msg = ev.data || {};
+  try {
+    if (msg.cmd === "generate") {
+      runGenerate(msg.style || "mix", msg.seed || Date.now());
+    } else if (msg.cmd === "complete") {
+      runComplete(msg.pieces || [], msg.seed || Date.now());
+    }
+  } catch (err) {
+    self.postMessage({ type: "error", message: "Solver error: " + (err && err.message ? err.message : String(err)) });
+  }
+};
+</script>
+
+<script>
+"use strict";
+
+/* ============================================================================
+ * 1. Exact Piece Geometry & 6-Color Physical Paint Palette
+ * ========================================================================== */
+const R2 = Math.SQRT2;
+const S = R2 / 2;
+const EV = [
+  [1, 0], [S, S], [0, 1], [-S, S],
+  [-1, 0], [-S, -S], [0, -1], [S, -S]
+];
+
+const PALETTE = {
+  pink:   { label: "Pink",            fill: "#e5a3be", stroke: "#8c4a67", text: "#f9c6da" },
+  red:    { label: "Red",             fill: "#c93838", stroke: "#691919", text: "#fca5a5" },
+  blue:   { label: "Blue",            fill: "#3b78b8", stroke: "#1c3f66", text: "#93c5fd" },
+  black:  { label: "Black",           fill: "#18202c", stroke: "#64748b", text: "#cbd5e1" },
+  yellow: { label: "Yellow · 6-Sided",fill: "#e6b83c", stroke: "#7a5b0c", text: "#fde68a" },
+  white:  { label: "Whitish · 4-Sided",fill: "#e7e5e0", stroke: "#64748b", text: "#f8fafc" }
+};
+
+const CENTER_SWATCH_ORDER = ["black", "red", "blue", "pink", "yellow", "white"];
+
+const PIECE_CATALOG = [
+  // Center
+  { id: 0,  seq: "01234567", qty: 1,  color: "white",  name: "Center Octagon" },
+  // Pink (4)
+  { id: 5,  seq: "01234576", qty: 1,  color: "pink",   name: "Big Bite" },
+  { id: 9,  seq: "01234675", qty: 1,  color: "pink",   name: "Shield Notch" },
+  { id: 14, seq: "01236475", qty: 1,  color: "pink",   name: "Swallowtail" },
+  { id: 20, seq: "03257461", qty: 1,  color: "pink",   name: "Dart Arrow" },
+  // Red (3)
+  { id: 2,  seq: "01324576", qty: 1,  color: "red",    name: "Twin Offset" },
+  { id: 6,  seq: "01235476", qty: 1,  color: "red",    name: "Spiked Oct" },
+  { id: 12, seq: "01243576", qty: 1,  color: "red",    name: "Hammerhead" },
+  // Blue (7)
+  { id: 4,  seq: "01235746", qty: 1,  color: "blue",   name: "C-Notch" },
+  { id: 7,  seq: "01325476", qty: 1,  color: "blue",   name: "Crown Peak" },
+  { id: 8,  seq: "01234765", qty: 1,  color: "blue",   name: "Crescent" },
+  { id: 10, seq: "01324675", qty: 1,  color: "blue",   name: "S-Zigzag" },
+  { id: 13, seq: "01243675", qty: 1,  color: "blue",   name: "Flag Wing" },
+  { id: 17, seq: "01324756", qty: 1,  color: "blue",   name: "Hourglass" },
+  { id: 21, seq: "01675342", qty: 1,  color: "blue",   name: "Anvil Split" },
+  // Black (7)
+  { id: 1,  seq: "03254761", qty: 1,  color: "black",  name: "4-Pt Star" },
+  { id: 3,  seq: "01436572", qty: 1,  color: "black",  name: "Windmill" },
+  { id: 11, seq: "01324765", qty: 1,  color: "black",  name: "Swan Hook" },
+  { id: 15, seq: "01724536", qty: 1,  color: "black",  name: "Z-Ribbon" },
+  { id: 16, seq: "01325746", qty: 1,  color: "black",  name: "Sailboat" },
+  { id: 18, seq: "01247536", qty: 1,  color: "black",  name: "U-Cradle" },
+  { id: 19, seq: "02136475", qty: 1,  color: "black",  name: "Trident Fork" },
+  // Yellow 6-Sided (3)
+  { id: 24, seq: "012546",   qty: 10, color: "yellow", name: "Bevel Shoe" },
+  { id: 25, seq: "013475",   qty: 3,  color: "yellow", name: "Chevron Hex" },
+  { id: 26, seq: "012456",   qty: 2,  color: "yellow", name: "Long Hex" },
+  // Whitish 4-Sided (2)
+  { id: 23, seq: "0145",     qty: 31, color: "white",  name: "45° Rhombus" },
+  { id: 27, seq: "0246",     qty: 3,  color: "white",  name: "Unit Square" }
+];
+
+const TRAY_COLOR_GROUPS = ["pink", "red", "blue", "black", "yellow", "white"];
+const PIECE_BY_ID = {};
+
+for (const def of PIECE_CATALOG) {
+  const pts = [[0, 0]];
+  for (let i = 0; i < def.seq.length - 1; i++) {
+    const [dx, dy] = EV[Number(def.seq[i])];
+    const prev = pts[pts.length - 1];
+    pts.push([prev[0] + dx, prev[1] + dy]);
+  }
+  let cx = 0, cy = 0;
+  for (const [x, y] of pts) { cx += x; cy += y; }
+  cx /= pts.length; cy /= pts.length;
+  def.verts = pts.map(([x, y]) => [x - cx, y - cy]);
+  PIECE_BY_ID[def.id] = def;
+}
+
+function getWorldVerts(id, x, y, rot, flipped) {
+  const def = PIECE_BY_ID[id];
+  const ang = (((rot | 0) % 8 + 8) % 8) * Math.PI / 4;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  return def.verts.map(([lx, ly]) => {
+    const rx = flipped ? -lx : lx;
+    return [rx * ca - ly * sa + x, rx * sa + ly * ca + y];
+  });
+}
+
+function rotPt45(x, y, k) {
+  const ang = k * Math.PI / 4;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  return [x * ca - y * sa, x * sa + y * ca];
+}
+
+function getRegOctVerts(L) {
+  const h = L * 0.5, r = L * (0.5 + S);
+  return [[-h, -r], [h, -r], [r, -h], [r, h], [h, r], [-h, r], [-r, h], [-r, -h]];
+}
+
+// Precompute snap ticks along Center #0 and Side-13 border
+const STATIC_SNAP_PTS = [];
+{
+  for (const v of getRegOctVerts(1)) STATIC_SNAP_PTS.push(v);
+  const o13 = getRegOctVerts(13);
+  for (let i = 0; i < 8; i++) {
+    const [x1, y1] = o13[i], [x2, y2] = o13[(i + 1) % 8];
+    for (let t = 0; t < 13; t++) {
+      const u = t / 13;
+      STATIC_SNAP_PTS.push([x1 + (x2 - x1) * u, y1 + (y2 - y1) * u]);
+    }
+  }
+}
+
+/* ============================================================================
+ * 2. Application State
+ * ========================================================================== */
+const state = {
+  centerColor: "white",
+  pieces: [],          // slice pieces: { uid, id, x, y, rot, flipped, bornAt? }
+  nextUid: 1,
+  undoStack: [],
+  selectedUid: null,   // selected placed piece on canvas
+  trayPieceId: null,   // selected piece type in tray to place
+  ghostRot: 0,
+  ghostFlipped: false,
+  hoverWorld: null,
+  animateRings: true,
+  guideMode: 0,        // 0: All, 1: Octagons, 2: Slices, 3: Off
+  solving: false,
+  animHandle: null,
+  animActive: false,
+  cam: { x: 0, y: 0, scale: 18 }
+};
+
+const GUIDE_LABELS = ["📐 Guides: All", "📐 Guides: Octagons", "📐 Guides: Slices", "📐 Guides: Off"];
+
+/* ============================================================================
+ * 3. DOM References & Canvas Setup
+ * ========================================================================== */
+const canvas = document.getElementById("board");
+const ctx = canvas.getContext("2d");
+const boardStage = document.getElementById("boardStage");
+const workspace = document.getElementById("workspace");
+const statusPill = document.getElementById("statusPill");
+const trayScroll = document.getElementById("trayScroll");
+const centerSwatches = document.getElementById("centerSwatches");
+
+const btnGenerate = document.getElementById("btnGenerate");
+const styleSelect = document.getElementById("styleSelect");
+const btnComplete = document.getElementById("btnComplete");
+const btnCancel = document.getElementById("btnCancel");
+const btnAnimate = document.getElementById("btnAnimate");
+const btnRotL = document.getElementById("btnRotL");
+const btnRotR = document.getElementById("btnRotR");
+const btnFlip = document.getElementById("btnFlip");
+const btnUndo = document.getElementById("btnUndo");
+const btnDelete = document.getElementById("btnDelete");
+const btnGuides = document.getElementById("btnGuides");
+const btnFit = document.getElementById("btnFit");
+const btnLoad = document.getElementById("btnLoad");
+const btnExport = document.getElementById("btnExport");
+const btnClear = document.getElementById("btnClear");
+const btnTallTray = document.getElementById("btnTallTray");
+
+let dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+function resizeCanvas(fit) {
+  const rect = boardStage.getBoundingClientRect();
+  dpr = Math.min(window.devicePixelRatio || 1, 2);
+  canvas.width = Math.max(1, Math.floor(rect.width * dpr));
+  canvas.height = Math.max(1, Math.floor(rect.height * dpr));
+  if (fit) fitCamera();
+  requestRender();
+}
+
+function fitCamera() {
+  const rect = boardStage.getBoundingClientRect();
+  const minDim = Math.min(rect.width, rect.height);
+  state.cam.x = 0;
+  state.cam.y = 0;
+  state.cam.scale = Math.max(6, (minDim * 0.455) / (13 * (0.5 + S)));
+}
+
+function worldToScreen(wx, wy) {
+  const rect = boardStage.getBoundingClientRect();
+  return [
+    rect.width * 0.5 + (wx - state.cam.x) * state.cam.scale,
+    rect.height * 0.5 + (wy - state.cam.y) * state.cam.scale
+  ];
+}
+
+function screenToWorld(sx, sy) {
+  const rect = boardStage.getBoundingClientRect();
+  return [
+    (sx - rect.width * 0.5) / state.cam.scale + state.cam.x,
+    (sy - rect.height * 0.5) / state.cam.scale + state.cam.y
+  ];
+}
+
+/* ============================================================================
+ * 4. Undo, Inventory, Snapping & Validation Helpers
+ * ========================================================================== */
+function pushUndo() {
+  state.undoStack.push({
+    centerColor: state.centerColor,
+    pieces: state.pieces.map(p => ({ uid: p.uid, id: p.id, x: p.x, y: p.y, rot: p.rot, flipped: p.flipped }))
+  });
+  if (state.undoStack.length > 60) state.undoStack.shift();
+  updateControls();
+}
+
+function undo() {
+  if (state.undoStack.length === 0) return;
+  stopAnimation();
+  const snap = state.undoStack.pop();
+  state.centerColor = snap.centerColor;
+  state.pieces = snap.pieces;
+  state.selectedUid = null;
+  renderSwatches();
+  renderTray();
+  updateStatus();
+  updateControls();
+  requestRender();
+}
+
+function countUsedById() {
+  const counts = {};
+  for (const p of state.pieces) counts[p.id] = (counts[p.id] || 0) + 1;
+  return counts;
+}
+
+function remainingQty(pid) {
+  const def = PIECE_BY_ID[pid];
+  if (!def) return 0;
+  const used = state.pieces.reduce((acc, p) => acc + (p.id === pid ? 1 : 0), 0);
+  return Math.max(0, def.qty - used);
+}
+
+function snapCandidate(id, rawX, rawY, rot, flipped, excludeUid) {
+  const candVerts = getWorldVerts(id, rawX, rawY, rot, flipped);
+  // Collect snap targets from static points + all 8 rotations of existing pieces
+  const targets = STATIC_SNAP_PTS.slice();
+  for (const p of state.pieces) {
+    if (p.uid === excludeUid) continue;
+    const base = getWorldVerts(p.id, p.x, p.y, p.rot, p.flipped);
+    for (let k = 0; k < 8; k++) {
+      for (const [vx, vy] of base) targets.push(rotPt45(vx, vy, k));
+    }
+  }
+  const snapRadius = Math.min(0.62, 18 / state.cam.scale);
+  let bestD2 = snapRadius * snapRadius;
+  let bestDx = 0, bestDy = 0, snapped = false;
+
+  for (let i = 0; i < candVerts.length; i++) {
+    const [vx, vy] = candVerts[i];
+    for (let j = 0; j < targets.length; j++) {
+      const dx = targets[j][0] - vx;
+      const dy = targets[j][1] - vy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestD2) {
+        bestD2 = d2;
+        bestDx = dx;
+        bestDy = dy;
+        snapped = true;
+      }
+    }
+  }
+  return { x: rawX + bestDx, y: rawY + bestDy, snapped };
+}
+
+function updateStatus(customText, cls) {
+  if (customText) {
+    statusPill.textContent = customText;
+    statusPill.className = "status-pill" + (cls ? " " + cls : "");
+    return;
+  }
+  const total = 1 + state.pieces.length * 8;
+  const isFull = state.pieces.length === 70;
+  statusPill.textContent = isFull
+    ? "561 / 561 pcs · Complete!"
+    : `${total} / 561 pcs (${state.pieces.length}/70 slice)`;
+  statusPill.className = "status-pill" + (isFull ? " done" : "");
+}
+
+function updateControls() {
+  btnUndo.disabled = state.undoStack.length === 0 || state.solving;
+  btnDelete.disabled = state.selectedUid === null || state.solving;
+  btnRotL.disabled = (state.selectedUid === null && state.trayPieceId === null) || state.solving;
+  btnRotR.disabled = (state.selectedUid === null && state.trayPieceId === null) || state.solving;
+  btnFlip.disabled = (state.selectedUid === null && state.trayPieceId === null) || state.solving;
+  btnGenerate.disabled = state.solving;
+  btnComplete.disabled = state.solving || state.pieces.length === 70;
+  btnLoad.disabled = state.solving;
+  btnClear.disabled = state.solving;
+  btnCancel.style.display = state.solving ? "inline-flex" : "none";
+}
+
+/* ============================================================================
+ * 5. Tray & Center Swatches Rendering
+ * ========================================================================== */
+function renderSwatches() {
+  centerSwatches.innerHTML = "";
+  for (const colKey of CENTER_SWATCH_ORDER) {
+    const btn = document.createElement("button");
+    btn.className = "swatch" + (state.centerColor === colKey ? " active" : "");
+    btn.style.background = PALETTE[colKey].fill;
+    btn.title = "Center #0: " + PALETTE[colKey].label;
+    btn.addEventListener("click", () => {
+      if (state.centerColor === colKey) return;
+      pushUndo();
+      state.centerColor = colKey;
+      renderSwatches();
+      requestRender();
+    });
+    centerSwatches.appendChild(btn);
+  }
+}
+
+function buildPieceSVG(def) {
+  const pal = PALETTE[def.color];
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (const [x, y] of def.verts) {
+    if (x < x0) x0 = x; if (y < y0) y0 = y;
+    if (x > x1) x1 = x; if (y > y1) y1 = y;
+  }
+  const pad = 0.25;
+  const w = Math.max(x1 - x0, y1 - y0) + pad * 2;
+  const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
+  const vb = `${(cx - w * 0.5).toFixed(3)} ${(cy - w * 0.5).toFixed(3)} ${w.toFixed(3)} ${w.toFixed(3)}`;
+  const ptsStr = def.verts.map(([x, y]) => `${x.toFixed(3)},${y.toFixed(3)}`).join(" ");
+  return `<svg viewBox="${vb}"><polygon points="${ptsStr}" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="${(w * 0.048).toFixed(3)}" stroke-linejoin="round"/></svg>`;
+}
+
+function renderTray() {
+  const used = countUsedById();
+  trayScroll.innerHTML = "";
+
+  for (const colKey of TRAY_COLOR_GROUPS) {
+    const pal = PALETTE[colKey];
+    const defs = PIECE_CATALOG.filter(d => d.id !== 0 && d.color === colKey);
+    const totalGroup = defs.reduce((a, d) => a + d.qty, 0);
+    const remGroup = defs.reduce((a, d) => a + Math.max(0, d.qty - (used[d.id] || 0)), 0);
+
+    const groupEl = document.createElement("div");
+    groupEl.className = "color-group";
+
+    const head = document.createElement("div");
+    head.className = "group-head";
+    head.innerHTML = `
+      <span class="group-label">
+        <span class="group-dot" style="background:${pal.fill};border-color:${pal.stroke}"></span>
+        <span>${pal.label}</span>
+      </span>
+      <span class="group-rem">${remGroup} / ${totalGroup} left</span>
+    `;
+    groupEl.appendChild(head);
+
+    const grid = document.createElement("div");
+    grid.className = "piece-grid";
+
+    for (const def of defs) {
+      const rem = Math.max(0, def.qty - (used[def.id] || 0));
+      const card = document.createElement("button");
+      card.type = "button";
+      card.className = "piece-card"
+        + (state.trayPieceId === def.id ? " selected" : "")
+        + (rem === 0 ? " exhausted" : "");
+      card.innerHTML = `
+        <div class="card-top">
+          <span class="card-id">#${def.id}</span>
+          <span class="card-qty">${rem}/${def.qty}</span>
+        </div>
+        ${buildPieceSVG(def)}
+        <div class="piece-name">${def.name}</div>
+      `;
+      card.addEventListener("click", () => {
+        if (rem === 0 || state.solving) return;
+        if (state.trayPieceId === def.id) {
+          state.trayPieceId = null;
+        } else {
+          state.trayPieceId = def.id;
+          state.selectedUid = null;
+        }
+        renderTray();
+        updateControls();
+        requestRender();
+      });
+      grid.appendChild(card);
+    }
+
+    groupEl.appendChild(grid);
+    trayScroll.appendChild(groupEl);
+  }
+}
+
+/* ============================================================================
+ * 6. Canvas Renderer (Guidelines, 8-Way Symmetry, Pop-In Animation)
+ * ========================================================================== */
+let renderQueued = false;
+function requestRender() {
+  if (!renderQueued) {
+    renderQueued = true;
+    requestAnimationFrame(() => { renderQueued = false; drawBoard(); });
+  }
+}
+
+function tracePoly(verts) {
+  ctx.beginPath();
+  ctx.moveTo(verts[0][0], verts[0][1]);
+  for (let i = 1; i < verts.length; i++) ctx.lineTo(verts[i][0], verts[i][1]);
+  ctx.closePath();
+}
+
+function drawBoard() {
+  const rect = boardStage.getBoundingClientRect();
+  const W = rect.width, H = rect.height;
+  ctx.save();
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, W, H);
+
+  ctx.translate(W * 0.5, H * 0.5);
+  ctx.scale(state.cam.scale, state.cam.scale);
+  ctx.translate(-state.cam.x, -state.cam.y);
+
+  const px = 1 / state.cam.scale;
+
+  // 1. Side-13 Mega Octagon Frame Base
+  const oct13 = getRegOctVerts(13);
+  tracePoly(oct13);
+  ctx.fillStyle = "#0e172a";
+  ctx.fill();
+  ctx.lineWidth = 2.6 * px;
+  ctx.strokeStyle = "#475569";
+  ctx.stroke();
+
+  // 2. Guidelines (Octagons L=2..12 and 8-Way Slice Dividers)
+  const showOcts = state.guideMode === 0 || state.guideMode === 1;
+  const showSlices = state.guideMode === 0 || state.guideMode === 2;
+
+  if (showOcts) {
+    for (let L = 2; L <= 12; L++) {
+      const odd = (L % 2) === 1;
+      const ov = getRegOctVerts(L);
+      tracePoly(ov);
+      ctx.save();
+      ctx.setLineDash(odd ? [6 * px, 4 * px] : [3 * px, 5 * px]);
+      ctx.lineWidth = (odd ? 1.25 : 0.8) * px;
+      ctx.strokeStyle = odd ? "rgba(148, 163, 184, 0.34)" : "rgba(100, 116, 139, 0.18)";
+      ctx.stroke();
+      ctx.restore();
+      if (odd && state.cam.scale >= 10) {
+        ctx.save();
+        ctx.fillStyle = "rgba(148, 163, 184, 0.55)";
+        ctx.font = `600 ${10 * px}px -apple-system, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        ctx.fillText("L=" + L, 0, -L * (0.5 + S) - 2 * px);
+        ctx.restore();
+      }
+    }
+  }
+
+  if (showSlices) {
+    const rMax = 13 * (0.5 + S) / Math.cos(Math.PI / 8);
+    // 8 main slice corner rays (at 22.5° + k*45°)
+    ctx.save();
+    ctx.lineWidth = 1.15 * px;
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
+    ctx.setLineDash([7 * px, 5 * px]);
+    for (let k = 0; k < 8; k++) {
+      const ang = (k * 45 + 22.5) * Math.PI / 180;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(ang) * rMax, Math.sin(ang) * rMax);
+      ctx.stroke();
+    }
+    // 8 subtle mid-edge axes (0°, 45°, 90°...)
+    ctx.lineWidth = 0.8 * px;
+    ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+    ctx.setLineDash([3 * px, 6 * px]);
+    const rMid = 13 * (0.5 + S);
+    for (let k = 0; k < 8; k++) {
+      const ang = k * Math.PI / 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.lineTo(Math.cos(ang) * rMid, Math.sin(ang) * rMid);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 3. Center Octagon #0
+  const oct1 = getRegOctVerts(1);
+  const cPal = PALETTE[state.centerColor] || PALETTE.white;
+  tracePoly(oct1);
+  ctx.fillStyle = cPal.fill;
+  ctx.fill();
+  ctx.lineWidth = 1.6 * px;
+  ctx.strokeStyle = cPal.stroke;
+  ctx.stroke();
+
+  // 4. Placed Pieces (8-Way C8 Radial Symmetry)
+  const now = performance.now();
+  let stillAnimating = false;
+
+  for (const p of state.pieces) {
+    const def = PIECE_BY_ID[p.id];
+    const pal = PALETTE[def.color];
+    const isSel = p.uid === state.selectedUid;
+
+    let scalePop = 1;
+    let alphaPop = 1;
+    if (p.bornAt !== undefined) {
+      const dt = now - p.bornAt;
+      if (dt < 0) {
+        stillAnimating = true;
+        continue;
+      }
+      if (dt < 210) {
+        stillAnimating = true;
+        const t = dt / 210;
+        const ease = 1 - Math.pow(1 - t, 3);
+        scalePop = 0.65 + 0.35 * ease;
+        alphaPop = ease;
+      } else {
+        delete p.bornAt;
+      }
+    }
+
+    const baseVerts = getWorldVerts(p.id, p.x, p.y, p.rot, p.flipped);
+    ctx.save();
+    if (alphaPop < 1) ctx.globalAlpha = alphaPop;
+
+    for (let k = 0; k < 8; k++) {
+      const rv = baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k));
+      let drawV = rv;
+      if (scalePop < 1) {
+        const [rcx, rcy] = rotPt45(p.x, p.y, k);
+        drawV = rv.map(([vx, vy]) => [rcx + (vx - rcx) * scalePop, rcy + (vy - rcy) * scalePop]);
+      }
+      tracePoly(drawV);
+      ctx.fillStyle = pal.fill;
+      ctx.fill();
+      ctx.lineWidth = (isSel && k === 0 ? 2.8 : (def.color === "black" ? 1.55 : 1.25)) * px;
+      ctx.strokeStyle = isSel ? (k === 0 ? "#38bdf8" : "rgba(56, 189, 248, 0.65)") : pal.stroke;
+      ctx.lineJoin = "round";
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // 5. Placement Hover Ghost (when a tray piece is selected)
+  if (state.trayPieceId !== null && state.hoverWorld && !state.solving) {
+    const snap = snapCandidate(state.trayPieceId, state.hoverWorld[0], state.hoverWorld[1], state.ghostRot, state.ghostFlipped, null);
+    const def = PIECE_BY_ID[state.trayPieceId];
+    const pal = PALETTE[def.color];
+    const baseVerts = getWorldVerts(state.trayPieceId, snap.x, snap.y, state.ghostRot, state.ghostFlipped);
+    ctx.save();
+    for (let k = 0; k < 8; k++) {
+      const rv = baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k));
+      tracePoly(rv);
+      ctx.globalAlpha = k === 0 ? 0.62 : 0.28;
+      ctx.fillStyle = pal.fill;
+      ctx.fill();
+      ctx.globalAlpha = k === 0 ? 0.95 : 0.45;
+      ctx.lineWidth = (snap.snapped ? 2.2 : 1.4) * px;
+      ctx.strokeStyle = snap.snapped ? "#38bdf8" : "#f8fafc";
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  // Re-stroke Side-13 crisp outer rim on top
+  tracePoly(oct13);
+  ctx.lineWidth = 2.4 * px;
+  ctx.strokeStyle = "#64748b";
+  ctx.stroke();
+
+  ctx.restore();
+
+  if (stillAnimating) {
+    state.animHandle = requestAnimationFrame(drawBoard);
+  } else {
+    state.animActive = false;
+  }
+}
+
+function stopAnimation() {
+  if (state.animHandle) cancelAnimationFrame(state.animHandle);
+  state.animHandle = null;
+  state.animActive = false;
+  for (const p of state.pieces) delete p.bornAt;
+}
+
+/* ============================================================================
+ * 7. Hit Testing & Pointer / Multi-Touch Controls
+ * ========================================================================== */
+function ptInPoly2D(px, py, verts) {
+  let inside = false;
+  for (let i = 0, j = verts.length - 1; i < verts.length; j = i++) {
+    const [xi, yi] = verts[i], [xj, yj] = verts[j];
+    if (((yi > py) !== (yj > py)) && (px < ((xj - xi) * (py - yi)) / (yj - yi) + xi)) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function hitTestPiece(wx, wy) {
+  for (let i = state.pieces.length - 1; i >= 0; i--) {
+    const p = state.pieces[i];
+    const base = getWorldVerts(p.id, p.x, p.y, p.rot, p.flipped);
+    for (let k = 0; k < 8; k++) {
+      const rv = base.map(([vx, vy]) => rotPt45(vx, vy, k));
+      if (ptInPoly2D(wx, wy, rv)) return { piece: p, copyK: k };
+    }
+  }
+  return null;
+}
+
+const activePointers = new Map();
+let dragState = null; // { type: 'piece'|'pan'|'pinch', ... }
+
+canvas.addEventListener("pointerdown", (e) => {
+  if (state.solving) return;
+  canvas.setPointerCapture(e.pointerId);
+  const rect = boardStage.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  activePointers.set(e.pointerId, { sx, sy });
+
+  // Two-finger pinch/pan
+  if (activePointers.size === 2) {
+    const pts = Array.from(activePointers.values());
+    const dist = Math.hypot(pts[1].sx - pts[0].sx, pts[1].sy - pts[0].sy);
+    const midX = 0.5 * (pts[0].sx + pts[1].sx), midY = 0.5 * (pts[0].sy + pts[1].sy);
+    dragState = {
+      type: "pinch",
+      startDist: Math.max(10, dist),
+      startScale: state.cam.scale,
+      startMidWorld: screenToWorld(midX, midY)
+    };
+    return;
+  }
+
+  const [wx, wy] = screenToWorld(sx, sy);
+
+  // If a tray piece is selected, place it on tap
+  if (state.trayPieceId !== null && remainingQty(state.trayPieceId) > 0 && e.button === 0) {
+    stopAnimation();
+    pushUndo();
+    const snap = snapCandidate(state.trayPieceId, wx, wy, state.ghostRot, state.ghostFlipped, null);
+    const np = {
+      uid: state.nextUid++,
+      id: state.trayPieceId,
+      x: snap.x,
+      y: snap.y,
+      rot: state.ghostRot,
+      flipped: state.ghostFlipped
+    };
+    state.pieces.push(np);
+    state.selectedUid = np.uid;
+    if (remainingQty(state.trayPieceId) === 0) state.trayPieceId = null;
+    dragState = {
+      type: "piece",
+      piece: np,
+      offsetX: wx - np.x,
+      offsetY: wy - np.y,
+      moved: false,
+      pushedUndo: true
+    };
+    renderTray();
+    updateStatus();
+    updateControls();
+    requestRender();
+    return;
+  }
+
+  // Otherwise check hit on existing piece
+  const hit = e.button === 0 ? hitTestPiece(wx, wy) : null;
+  if (hit) {
+    stopAnimation();
+    const p = hit.piece;
+    // Rotate clicked copy to become canonical representative so dragging feels natural
+    if (hit.copyK !== 0) {
+      const [rx, ry] = rotPt45(p.x, p.y, hit.copyK);
+      p.x = rx; p.y = ry; p.rot = (p.rot + hit.copyK) & 7;
+    }
+    state.selectedUid = p.uid;
+    dragState = {
+      type: "piece",
+      piece: p,
+      offsetX: wx - p.x,
+      offsetY: wy - p.y,
+      moved: false,
+      pushedUndo: false
+    };
+    updateControls();
+    requestRender();
+  } else {
+    state.selectedUid = null;
+    dragState = {
+      type: "pan",
+      startSx: sx,
+      startSy: sy,
+      startCamX: state.cam.x,
+      startCamY: state.cam.y
+    };
+    updateControls();
+    requestRender();
+  }
+});
+
+canvas.addEventListener("pointermove", (e) => {
+  const rect = boardStage.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  if (activePointers.has(e.pointerId)) activePointers.set(e.pointerId, { sx, sy });
+
+  const [wx, wy] = screenToWorld(sx, sy);
+  state.hoverWorld = [wx, wy];
+
+  if (!dragState) {
+    if (state.trayPieceId !== null) requestRender();
+    return;
+  }
+
+  if (dragState.type === "pinch" && activePointers.size === 2) {
+    const pts = Array.from(activePointers.values());
+    const dist = Math.hypot(pts[1].sx - pts[0].sx, pts[1].sy - pts[0].sy);
+    const midX = 0.5 * (pts[0].sx + pts[1].sx), midY = 0.5 * (pts[0].sy + pts[1].sy);
+    state.cam.scale = Math.max(5, Math.min(85, dragState.startScale * (dist / dragState.startDist)));
+    state.cam.x = dragState.startMidWorld[0] - (midX - rect.width * 0.5) / state.cam.scale;
+    state.cam.y = dragState.startMidWorld[1] - (midY - rect.height * 0.5) / state.cam.scale;
+    requestRender();
+    return;
+  }
+
+  if (dragState.type === "pan") {
+    state.cam.x = dragState.startCamX - (sx - dragState.startSx) / state.cam.scale;
+    state.cam.y = dragState.startCamY - (sy - dragState.startSy) / state.cam.scale;
+    requestRender();
+    return;
+  }
+
+  if (dragState.type === "piece") {
+    if (!dragState.pushedUndo) {
+      pushUndo();
+      dragState.pushedUndo = true;
+    }
+    const p = dragState.piece;
+    const snap = snapCandidate(p.id, wx - dragState.offsetX, wy - dragState.offsetY, p.rot, p.flipped, p.uid);
+    p.x = snap.x;
+    p.y = snap.y;
+    dragState.moved = true;
+    requestRender();
+  }
+});
+
+function endPointer(e) {
+  activePointers.delete(e.pointerId);
+  if (activePointers.size < 2 && dragState && dragState.type === "pinch") dragState = null;
+  if (activePointers.size === 0) dragState = null;
+}
+canvas.addEventListener("pointerup", endPointer);
+canvas.addEventListener("pointercancel", endPointer);
+canvas.addEventListener("pointerleave", () => {
+  if (!dragState) { state.hoverWorld = null; requestRender(); }
+});
+
+canvas.addEventListener("wheel", (e) => {
+  e.preventDefault();
+  const rect = boardStage.getBoundingClientRect();
+  const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+  const before = screenToWorld(sx, sy);
+  const factor = e.deltaY < 0 ? 1.12 : 1 / 1.12;
+  state.cam.scale = Math.max(5, Math.min(85, state.cam.scale * factor));
+  state.cam.x = before[0] - (sx - rect.width * 0.5) / state.cam.scale;
+  state.cam.y = before[1] - (sy - rect.height * 0.5) / state.cam.scale;
+  requestRender();
+}, { passive: false });
+
+/* ============================================================================
+ * 8. Piece Transform Actions (Rotate L / R, Flip, Delete)
+ * ========================================================================== */
+function rotateActive(delta) {
+  if (state.solving) return;
+  if (state.selectedUid !== null) {
+    const p = state.pieces.find(q => q.uid === state.selectedUid);
+    if (!p) return;
+    pushUndo();
+    p.rot = (p.rot + delta + 8) & 7;
+    const snap = snapCandidate(p.id, p.x, p.y, p.rot, p.flipped, p.uid);
+    p.x = snap.x; p.y = snap.y;
+    requestRender();
+  } else if (state.trayPieceId !== null) {
+    state.ghostRot = (state.ghostRot + delta + 8) & 7;
+    requestRender();
+  }
+}
+
+function flipActive() {
+  if (state.solving) return;
+  if (state.selectedUid !== null) {
+    const p = state.pieces.find(q => q.uid === state.selectedUid);
+    if (!p) return;
+    pushUndo();
+    p.flipped = !p.flipped;
+    const snap = snapCandidate(p.id, p.x, p.y, p.rot, p.flipped, p.uid);
+    p.x = snap.x; p.y = snap.y;
+    requestRender();
+  } else if (state.trayPieceId !== null) {
+    state.ghostFlipped = !state.ghostFlipped;
+    requestRender();
+  }
+}
+
+function deleteSelected() {
+  if (state.solving || state.selectedUid === null) return;
+  pushUndo();
+  state.pieces = state.pieces.filter(p => p.uid !== state.selectedUid);
+  state.selectedUid = null;
+  renderTray();
+  updateStatus();
+  updateControls();
+  requestRender();
+}
+
+/* ============================================================================
+ * 9. Web Worker Bridge (Live Generate & Auto-Complete)
+ * ========================================================================== */
+let activeWorker = null;
+const workerBlobUrl = URL.createObjectURL(
+  new Blob([document.getElementById("solver-worker").textContent], { type: "application/javascript" })
+);
+
+function stopWorker() {
+  if (activeWorker) {
+    activeWorker.terminate();
+    activeWorker = null;
+  }
+  state.solving = false;
+  updateControls();
+}
+
+function applySolvedPieces(rawPieces, infoText) {
+  stopAnimation();
+  pushUndo();
+  const baseTime = performance.now() + 30;
+  let newIdx = 0;
+  state.pieces = rawPieces.map(p => {
+    const item = {
+      uid: state.nextUid++,
+      id: p.id,
+      x: p.x,
+      y: p.y,
+      rot: ((p.rot | 0) % 8 + 8) % 8,
+      flipped: !!p.flipped
+    };
+    if (state.animateRings && p.isNew !== false) {
+      item.bornAt = baseTime + newIdx * 24;
+      newIdx++;
+    }
+    return item;
+  });
+  state.selectedUid = null;
+  state.trayPieceId = null;
+  renderTray();
+  updateStatus(infoText || "561 / 561 pcs · Verified!", "done");
+  updateControls();
+  requestRender();
+}
+
+function launchWorker(payload, startLabel) {
+  stopWorker();
+  stopAnimation();
+  state.solving = true;
+  updateStatus(startLabel, "solving");
+  updateControls();
+
+  const w = new Worker(workerBlobUrl);
+  activeWorker = w;
+  w.onmessage = (ev) => {
+    const msg = ev.data || {};
+    if (msg.type === "progress") {
+      updateStatus(msg.text, "solving");
+    } else if (msg.type === "done") {
+      stopWorker();
+      applySolvedPieces(msg.pieces, msg.info);
+    } else if (msg.type === "error") {
+      stopWorker();
+      updateStatus(msg.message, "");
+    }
+  };
+  w.onerror = (err) => {
+    stopWorker();
+    updateStatus("Worker error: " + (err.message || "unexpected failure"), "");
+  };
+  w.postMessage(payload);
+}
+
+/* ============================================================================
+ * 10. Button Wiring, Keyboard Shortcuts & JSON Import/Export
+ * ========================================================================== */
+btnGenerate.addEventListener("click", () => {
+  launchWorker(
+    { cmd: "generate", style: styleSelect.value, seed: (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0 },
+    "Generating from scratch..."
+  );
+});
+
+btnComplete.addEventListener("click", () => {
+  if (state.pieces.length === 0) {
+    launchWorker(
+      { cmd: "generate", style: styleSelect.value, seed: (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0 },
+      "Generating from empty board..."
+    );
+    return;
+  }
+  const payloadPieces = state.pieces.map(p => ({
+    id: p.id, x: p.x, y: p.y, rot: p.rot, flipped: p.flipped
+  }));
+  launchWorker(
+    { cmd: "complete", pieces: payloadPieces, seed: (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0 },
+    "Auto-completing board..."
+  );
+});
+
+btnCancel.addEventListener("click", () => {
+  stopWorker();
+  updateStatus();
+});
+
+btnAnimate.addEventListener("click", () => {
+  state.animateRings = !state.animateRings;
+  btnAnimate.classList.toggle("active", state.animateRings);
+});
+
+btnRotL.addEventListener("click", () => rotateActive(-1));
+btnRotR.addEventListener("click", () => rotateActive(1));
+btnFlip.addEventListener("click", flipActive);
+btnUndo.addEventListener("click", undo);
+btnDelete.addEventListener("click", deleteSelected);
+
+btnGuides.addEventListener("click", () => {
+  state.guideMode = (state.guideMode + 1) % 4;
+  btnGuides.textContent = GUIDE_LABELS[state.guideMode];
+  btnGuides.classList.toggle("active", state.guideMode !== 3);
+  requestRender();
+});
+
+btnFit.addEventListener("click", () => { fitCamera(); requestRender(); });
+
+btnTallTray.addEventListener("click", () => {
+  const tall = workspace.classList.toggle("tall-tray");
+  btnTallTray.textContent = tall ? "⇕ Split View" : "⇕ Tall Tray";
+  setTimeout(() => resizeCanvas(false), 30);
+});
+
+// Export v4 JSON
+btnExport.addEventListener("click", () => {
+  const sorted = state.pieces.slice().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+  const payload = {
+    version: 4,
+    centerColor: state.centerColor,
+    totalBoardPieces: 1 + sorted.length * 8,
+    pieces: [{ id: 0, x: 0, y: 0, rot: 0, flipped: false }].concat(
+      sorted.map(p => ({
+        id: p.id,
+        x: +p.x.toFixed(6),
+        y: +p.y.toFixed(6),
+        rot: ((p.rot | 0) % 8 + 8) % 8,
+        flipped: !!p.flipped
+      }))
+    )
+  };
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "mega_octagon_layout.json";
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+});
+
+// Load JSON Modal
+const loadModal = document.getElementById("loadModal");
+const dropzone = document.getElementById("dropzone");
+const fileInput = document.getElementById("fileInput");
+const jsonPaste = document.getElementById("jsonPaste");
+
+btnLoad.addEventListener("click", () => {
+  jsonPaste.value = "";
+  loadModal.classList.add("open");
+});
+document.getElementById("btnLoadCancel").addEventListener("click", () => loadModal.classList.remove("open"));
+dropzone.addEventListener("click", () => fileInput.click());
+dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.style.borderColor = "#38bdf8"; });
+dropzone.addEventListener("dragleave", () => { dropzone.style.borderColor = ""; });
+dropzone.addEventListener("drop", (e) => {
+  e.preventDefault();
+  dropzone.style.borderColor = "";
+  const f = e.dataTransfer.files[0];
+  if (f) f.text().then(txt => { jsonPaste.value = txt; });
+});
+fileInput.addEventListener("change", () => {
+  const f = fileInput.files[0];
+  if (f) f.text().then(txt => { jsonPaste.value = txt; });
+  fileInput.value = "";
+});
+
+function parseImportedJSON(rawText) {
+  const data = JSON.parse(rawText);
+  let centerColor = state.centerColor;
+  const legacyMap = { gray: "white", darkBlue: "black" };
+  if (data && typeof data === "object" && !Array.isArray(data) && data.centerColor) {
+    const mapped = legacyMap[data.centerColor] || data.centerColor;
+    if (PALETTE[mapped]) centerColor = mapped;
+  }
+  const list = Array.isArray(data) ? data : (data.pieces || []);
+  const parsed = [];
+  for (const item of list) {
+    if (Array.isArray(item) && item.length >= 5) {
+      if (item[0] === 0) continue;
+      parsed.push({ id: item[0] | 0, x: +item[1], y: +item[2], rot: item[3] | 0, flipped: !!item[4], isNew: true });
+    } else if (item && typeof item === "object") {
+      if ((item.id | 0) === 0) continue;
+      parsed.push({ id: item.id | 0, x: +item.x, y: +item.y, rot: item.rot | 0, flipped: !!item.flipped, isNew: true });
+    }
+  }
+  parsed.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+  return { centerColor, pieces: parsed };
+}
+
+document.getElementById("btnLoadApply").addEventListener("click", () => {
+  try {
+    const { centerColor, pieces } = parseImportedJSON(jsonPaste.value.trim());
+    loadModal.classList.remove("open");
+    state.centerColor = centerColor;
+    renderSwatches();
+    applySolvedPieces(pieces, pieces.length === 70 ? "Loaded 561 / 561 pcs" : `Loaded ${1 + pieces.length * 8} / 561 pcs`);
+  } catch (err) {
+    alert("Invalid JSON: " + err.message);
+  }
+});
+
+// Clear Modal
+const clearModal = document.getElementById("clearModal");
+btnClear.addEventListener("click", () => clearModal.classList.add("open"));
+document.getElementById("btnClearCancel").addEventListener("click", () => clearModal.classList.remove("open"));
+document.getElementById("btnClearConfirm").addEventListener("click", () => {
+  clearModal.classList.remove("open");
+  stopAnimation();
+  if (state.pieces.length > 0) pushUndo();
+  state.pieces = [];
+  state.selectedUid = null;
+  renderTray();
+  updateStatus();
+  updateControls();
+  requestRender();
+});
+
+// Keyboard Shortcuts
+window.addEventListener("keydown", (e) => {
+  if (e.target && (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+  if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
+  const k = e.key.toLowerCase();
+  if (k === "q") { e.preventDefault(); rotateActive(-1); }
+  else if (k === "r" || k === "e") { e.preventDefault(); rotateActive(1); }
+  else if (k === "f") { e.preventDefault(); flipActive(); }
+  else if (k === "delete" || k === "backspace") { e.preventDefault(); deleteSelected(); }
+  else if (k === "escape") {
+    state.selectedUid = null;
+    state.trayPieceId = null;
+    loadModal.classList.remove("open");
+    clearModal.classList.remove("open");
+    renderTray();
+    updateControls();
+    requestRender();
+  }
+});
+
+window.addEventListener("resize", () => resizeCanvas(false));
+
+/* ============================================================================
+ * 11. Boot
+ * ========================================================================== */
+renderSwatches();
+renderTray();
+updateStatus();
+updateControls();
+resizeCanvas(true);
+</script>
+</body>
+</html>
