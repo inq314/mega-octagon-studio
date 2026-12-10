@@ -252,6 +252,12 @@
     gap: 8px;
   }
 
+  .tray-header-actions {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+
   .tray-title {
     font-size: 12px;
     font-weight: 700;
@@ -260,11 +266,15 @@
     color: var(--muted);
   }
 
+  .mini-btn {
+    height: 24px;
+    padding: 0 8px;
+    font-size: 11px;
+    border-radius: 6px;
+  }
+
   .tall-toggle {
     display: none;
-    height: 26px;
-    padding: 0 9px;
-    font-size: 11.5px;
   }
 
   .center-picker {
@@ -303,6 +313,62 @@
     transform: scale(1.12);
   }
 
+  /* Shared 6-Color Hex Controls */
+  .hex-control {
+    display: inline-flex;
+    align-items: center;
+    background: var(--panel-2);
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    padding: 1px 5px 1px 2px;
+    gap: 4px;
+    height: 24px;
+    transition: border-color 0.12s;
+  }
+  .hex-control:focus-within {
+    border-color: var(--accent);
+  }
+  .hex-control.invalid {
+    border-color: var(--danger);
+  }
+
+  .hex-native {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 18px;
+    height: 18px;
+    border: none;
+    background: transparent;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+  .hex-native::-webkit-color-swatch-wrapper { padding: 0; }
+  .hex-native::-webkit-color-swatch {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 3px;
+  }
+  .hex-native::-moz-color-swatch {
+    border: 1px solid rgba(255, 255, 255, 0.35);
+    border-radius: 3px;
+  }
+
+  .hex-input {
+    width: 60px;
+    background: transparent;
+    border: none;
+    color: var(--text);
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    padding: 0;
+    outline: none;
+    user-select: text;
+    -webkit-user-select: text;
+    text-transform: uppercase;
+  }
+
   .tray-scroll {
     flex: 1 1 auto;
     min-height: 0;
@@ -324,10 +390,11 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 6px;
     font-size: 11.5px;
     font-weight: 700;
     color: #cbd5e1;
-    padding: 2px 4px;
+    padding: 2px 2px 4px;
     border-bottom: 1px solid var(--border);
   }
 
@@ -335,20 +402,27 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
+    min-width: 0;
   }
 
-  .group-dot {
-    width: 10px;
-    height: 10px;
-    border-radius: 3px;
-    border: 1px solid rgba(255, 255, 255, 0.35);
-    flex: 0 0 10px;
+  .group-title-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .group-right {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    flex: 0 0 auto;
   }
 
   .group-rem {
     font-size: 11px;
     color: var(--muted);
     font-weight: 600;
+    font-variant-numeric: tabular-nums;
   }
 
   .piece-grid {
@@ -484,6 +558,8 @@
     font-size: 11.5px;
     padding: 8px;
     resize: vertical;
+    user-select: text;
+    -webkit-user-select: text;
   }
 
   .modal-actions {
@@ -580,8 +656,11 @@
     <aside class="tray-panel">
       <div class="tray-top">
         <div class="tray-header">
-          <span class="tray-title">Piece Tray (6-Color Physical Set)</span>
-          <button id="btnTallTray" class="btn tall-toggle">⇕ Tall Tray</button>
+          <span class="tray-title">Piece Tray (6 Shared Colors)</span>
+          <div class="tray-header-actions">
+            <button id="btnResetColors" class="btn mini-btn" title="Restore default 6 colors">↺ Reset Colors</button>
+            <button id="btnTallTray" class="btn mini-btn tall-toggle">⇕ Tall Tray</button>
+          </div>
         </div>
         <div class="center-picker">
           <span class="center-label">Center #0 Color</span>
@@ -1889,7 +1968,7 @@ self.onmessage = function (ev) {
 "use strict";
 
 /* ============================================================================
- * 1. Exact Piece Geometry & 6-Color Physical Paint Palette
+ * 1. Exact Piece Geometry & 6 Shared Hex Colors
  * ========================================================================== */
 const R2 = Math.SQRT2;
 const S = R2 / 2;
@@ -1898,16 +1977,51 @@ const EV = [
   [-1, 0], [-S, -S], [0, -1], [S, -S]
 ];
 
-const PALETTE = {
-  pink:   { label: "Pink",            fill: "#e5a3be", stroke: "#8c4a67", text: "#f9c6da" },
-  red:    { label: "Red",             fill: "#c93838", stroke: "#691919", text: "#fca5a5" },
-  blue:   { label: "Blue",            fill: "#3b78b8", stroke: "#1c3f66", text: "#93c5fd" },
-  black:  { label: "Black",           fill: "#18202c", stroke: "#64748b", text: "#cbd5e1" },
-  yellow: { label: "Yellow · 6-Sided",fill: "#e6b83c", stroke: "#7a5b0c", text: "#fde68a" },
-  white:  { label: "Whitish · 4-Sided",fill: "#e7e5e0", stroke: "#64748b", text: "#f8fafc" }
+const DEFAULT_PALETTE = {
+  pink:   { label: "Pink",              fill: "#e5a3be", stroke: "#8c4a67" },
+  red:    { label: "Red",               fill: "#c93838", stroke: "#691919" },
+  blue:   { label: "Blue",              fill: "#3b78b8", stroke: "#1c3f66" },
+  black:  { label: "Black",             fill: "#18202c", stroke: "#64748b" },
+  yellow: { label: "Yellow · 6-Sided",  fill: "#e6b83c", stroke: "#7a5b0c" },
+  white:  { label: "Whitish · 4-Sided", fill: "#e7e5e0", stroke: "#64748b" }
 };
 
+const SHARED_COLOR_KEYS = ["pink", "red", "blue", "black", "yellow", "white"];
 const CENTER_SWATCH_ORDER = ["black", "red", "blue", "pink", "yellow", "white"];
+
+function cloneDefaultPalette() {
+  const out = {};
+  for (const k of SHARED_COLOR_KEYS) {
+    out[k] = Object.assign({}, DEFAULT_PALETTE[k]);
+  }
+  return out;
+}
+
+const PALETTE = cloneDefaultPalette();
+
+function normalizeHex(raw) {
+  if (typeof raw !== "string") return null;
+  let s = raw.trim().replace(/^#/, "");
+  if (/^[0-9a-fA-F]{3}$/.test(s)) {
+    s = s[0] + s[0] + s[1] + s[1] + s[2] + s[2];
+  }
+  if (/^[0-9a-fA-F]{6}$/.test(s)) {
+    return "#" + s.toLowerCase();
+  }
+  return null;
+}
+
+function computeStrokeForFill(hex) {
+  const r = parseInt(hex.slice(1, 3), 16);
+  const g = parseInt(hex.slice(3, 5), 16);
+  const b = parseInt(hex.slice(5, 7), 16);
+  const lum = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
+  const toHex = (n) => Math.max(0, Math.min(255, Math.round(n))).toString(16).padStart(2, "0");
+  if (lum < 0.22) {
+    return "#" + toHex(r + (255 - r) * 0.34) + toHex(g + (255 - g) * 0.34) + toHex(b + (255 - b) * 0.34);
+  }
+  return "#" + toHex(r * 0.52) + toHex(g * 0.52) + toHex(b * 0.52);
+}
 
 const PIECE_CATALOG = [
   // Center
@@ -1946,7 +2060,6 @@ const PIECE_CATALOG = [
   { id: 27, seq: "0246",     qty: 3,  color: "white",  name: "Unit Square" }
 ];
 
-const TRAY_COLOR_GROUPS = ["pink", "red", "blue", "black", "yellow", "white"];
 const PIECE_BY_ID = {};
 
 for (const def of PIECE_CATALOG) {
@@ -2002,17 +2115,17 @@ const STATIC_SNAP_PTS = [];
  * 2. Application State
  * ========================================================================== */
 const state = {
-  centerColor: "white",
-  pieces: [],          // slice pieces: { uid, id, x, y, rot, flipped, bornAt? }
+  centerColor: "white",          // one of SHARED_COLOR_KEYS
+  pieces: [],                    // slice pieces: { uid, id, x, y, rot, flipped, bornAt? }
   nextUid: 1,
   undoStack: [],
-  selectedUid: null,   // selected placed piece on canvas
-  trayPieceId: null,   // selected piece type in tray to place
+  selectedUid: null,             // selected placed piece on canvas
+  trayPieceId: null,             // selected piece type in tray to place
   ghostRot: 0,
   ghostFlipped: false,
   hoverWorld: null,
   animateRings: true,
-  guideMode: 0,        // 0: All, 1: Octagons, 2: Slices, 3: Off
+  guideMode: 0,                  // 0: All, 1: Octagons, 2: Slices, 3: Off
   solving: false,
   animHandle: null,
   animActive: false,
@@ -2048,6 +2161,7 @@ const btnLoad = document.getElementById("btnLoad");
 const btnExport = document.getElementById("btnExport");
 const btnClear = document.getElementById("btnClear");
 const btnTallTray = document.getElementById("btnTallTray");
+const btnResetColors = document.getElementById("btnResetColors");
 
 let dpr = Math.min(window.devicePixelRatio || 1, 2);
 
@@ -2087,9 +2201,27 @@ function screenToWorld(sx, sy) {
 /* ============================================================================
  * 4. Undo, Inventory, Snapping & Validation Helpers
  * ========================================================================== */
+function snapshotPalette() {
+  const snap = {};
+  for (const k of SHARED_COLOR_KEYS) snap[k] = PALETTE[k].fill;
+  return snap;
+}
+
+function restorePaletteSnapshot(snap) {
+  if (!snap) return;
+  for (const k of SHARED_COLOR_KEYS) {
+    const hex = normalizeHex(snap[k]);
+    if (hex) {
+      PALETTE[k].fill = hex;
+      PALETTE[k].stroke = computeStrokeForFill(hex);
+    }
+  }
+}
+
 function pushUndo() {
   state.undoStack.push({
     centerColor: state.centerColor,
+    palette: snapshotPalette(),
     pieces: state.pieces.map(p => ({ uid: p.uid, id: p.id, x: p.x, y: p.y, rot: p.rot, flipped: p.flipped }))
   });
   if (state.undoStack.length > 60) state.undoStack.shift();
@@ -2101,6 +2233,7 @@ function undo() {
   stopAnimation();
   const snap = state.undoStack.pop();
   state.centerColor = snap.centerColor;
+  restorePaletteSnapshot(snap.palette);
   state.pieces = snap.pieces;
   state.selectedUid = null;
   renderSwatches();
@@ -2125,7 +2258,6 @@ function remainingQty(pid) {
 
 function snapCandidate(id, rawX, rawY, rot, flipped, excludeUid) {
   const candVerts = getWorldVerts(id, rawX, rawY, rot, flipped);
-  // Collect snap targets from static points + all 8 rotations of existing pieces
   const targets = STATIC_SNAP_PTS.slice();
   for (const p of state.pieces) {
     if (p.uid === excludeUid) continue;
@@ -2183,15 +2315,104 @@ function updateControls() {
 }
 
 /* ============================================================================
- * 5. Tray & Center Swatches Rendering
+ * 5. Tray & Center Swatches + Shared 6-Color Hex Pickers
  * ========================================================================== */
+function applySharedSlotHex(colKey, rawHex, recordUndo) {
+  const hex = normalizeHex(rawHex);
+  if (!hex || !PALETTE[colKey]) return false;
+  if (recordUndo && PALETTE[colKey].fill !== hex) pushUndo();
+  PALETTE[colKey].fill = hex;
+  PALETTE[colKey].stroke = computeStrokeForFill(hex);
+  renderSwatches();
+  renderTray();
+  requestRender();
+  return true;
+}
+
+function bindSharedHexPair(colKey, groupEl, pickerEl, inputEl, wrapEl) {
+  let pickerSnapshotTaken = false;
+
+  pickerEl.addEventListener("pointerdown", () => {
+    pickerSnapshotTaken = false;
+  });
+
+  pickerEl.addEventListener("input", () => {
+    const hex = normalizeHex(pickerEl.value);
+    if (!hex) return;
+    inputEl.value = hex.toUpperCase();
+    wrapEl.classList.remove("invalid");
+    if (!pickerSnapshotTaken) {
+      pushUndo();
+      pickerSnapshotTaken = true;
+    }
+    PALETTE[colKey].fill = hex;
+    PALETTE[colKey].stroke = computeStrokeForFill(hex);
+    groupEl.querySelectorAll("polygon").forEach(poly => {
+      poly.setAttribute("fill", PALETTE[colKey].fill);
+      poly.setAttribute("stroke", PALETTE[colKey].stroke);
+    });
+    renderSwatches();
+    requestRender();
+  });
+
+  pickerEl.addEventListener("change", () => {
+    const hex = normalizeHex(pickerEl.value);
+    if (hex) applySharedSlotHex(colKey, hex, !pickerSnapshotTaken);
+    pickerSnapshotTaken = false;
+  });
+
+  inputEl.addEventListener("input", () => {
+    const hex = normalizeHex(inputEl.value);
+    if (hex) {
+      wrapEl.classList.remove("invalid");
+      pickerEl.value = hex;
+    } else {
+      wrapEl.classList.add("invalid");
+    }
+  });
+
+  const commitText = () => {
+    const hex = normalizeHex(inputEl.value);
+    if (hex) {
+      wrapEl.classList.remove("invalid");
+      inputEl.value = hex.toUpperCase();
+      pickerEl.value = hex;
+      applySharedSlotHex(colKey, hex, true);
+    } else {
+      wrapEl.classList.remove("invalid");
+      inputEl.value = pickerEl.value.toUpperCase();
+    }
+  };
+
+  inputEl.addEventListener("change", commitText);
+  inputEl.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") {
+      e.preventDefault();
+      commitText();
+      inputEl.blur();
+    }
+  });
+}
+
+btnResetColors.addEventListener("click", () => {
+  pushUndo();
+  const fresh = cloneDefaultPalette();
+  for (const k of SHARED_COLOR_KEYS) {
+    PALETTE[k] = fresh[k];
+  }
+  renderSwatches();
+  renderTray();
+  requestRender();
+});
+
 function renderSwatches() {
   centerSwatches.innerHTML = "";
   for (const colKey of CENTER_SWATCH_ORDER) {
+    const pal = PALETTE[colKey];
     const btn = document.createElement("button");
     btn.className = "swatch" + (state.centerColor === colKey ? " active" : "");
-    btn.style.background = PALETTE[colKey].fill;
-    btn.title = "Center #0: " + PALETTE[colKey].label;
+    btn.style.background = pal.fill;
+    btn.title = "Center #0: " + pal.label + " (" + pal.fill.toUpperCase() + ")";
     btn.addEventListener("click", () => {
       if (state.centerColor === colKey) return;
       pushUndo();
@@ -2222,7 +2443,7 @@ function renderTray() {
   const used = countUsedById();
   trayScroll.innerHTML = "";
 
-  for (const colKey of TRAY_COLOR_GROUPS) {
+  for (const colKey of SHARED_COLOR_KEYS) {
     const pal = PALETTE[colKey];
     const defs = PIECE_CATALOG.filter(d => d.id !== 0 && d.color === colKey);
     const totalGroup = defs.reduce((a, d) => a + d.qty, 0);
@@ -2235,11 +2456,25 @@ function renderTray() {
     head.className = "group-head";
     head.innerHTML = `
       <span class="group-label">
-        <span class="group-dot" style="background:${pal.fill};border-color:${pal.stroke}"></span>
-        <span>${pal.label}</span>
+        <span class="group-title-text">${pal.label}</span>
       </span>
-      <span class="group-rem">${remGroup} / ${totalGroup} left</span>
+      <span class="group-right">
+        <label class="hex-control" title="Set shared hex color for ${pal.label} (and Center #0 when selected)">
+          <input type="color" class="hex-native" value="${pal.fill}" />
+          <input type="text" class="hex-input" maxlength="7" spellcheck="false" value="${pal.fill.toUpperCase()}" />
+        </label>
+        <span class="group-rem">${remGroup}/${totalGroup}</span>
+      </span>
     `;
+
+    bindSharedHexPair(
+      colKey,
+      groupEl,
+      head.querySelector(".hex-native"),
+      head.querySelector(".hex-input"),
+      head.querySelector(".hex-control")
+    );
+
     groupEl.appendChild(head);
 
     const grid = document.createElement("div");
@@ -2349,7 +2584,6 @@ function drawBoard() {
 
   if (showSlices) {
     const rMax = 13 * (0.5 + S) / Math.cos(Math.PI / 8);
-    // 8 main slice corner rays (at 22.5° + k*45°)
     ctx.save();
     ctx.lineWidth = 1.15 * px;
     ctx.strokeStyle = "rgba(56, 189, 248, 0.28)";
@@ -2361,7 +2595,6 @@ function drawBoard() {
       ctx.lineTo(Math.cos(ang) * rMax, Math.sin(ang) * rMax);
       ctx.stroke();
     }
-    // 8 subtle mid-edge axes (0°, 45°, 90°...)
     ctx.lineWidth = 0.8 * px;
     ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
     ctx.setLineDash([3 * px, 6 * px]);
@@ -2376,7 +2609,7 @@ function drawBoard() {
     ctx.restore();
   }
 
-  // 3. Center Octagon #0
+  // 3. Center Octagon #0 (uses one of the 6 shared colors)
   const oct1 = getRegOctVerts(1);
   const cPal = PALETTE[state.centerColor] || PALETTE.white;
   tracePoly(oct1);
@@ -2428,7 +2661,7 @@ function drawBoard() {
       tracePoly(drawV);
       ctx.fillStyle = pal.fill;
       ctx.fill();
-      ctx.lineWidth = (isSel && k === 0 ? 2.8 : (def.color === "black" ? 1.55 : 1.25)) * px;
+      ctx.lineWidth = (isSel && k === 0 ? 2.8 : 1.35) * px;
       ctx.strokeStyle = isSel ? (k === 0 ? "#38bdf8" : "rgba(56, 189, 248, 0.65)") : pal.stroke;
       ctx.lineJoin = "round";
       ctx.stroke();
@@ -2506,7 +2739,7 @@ function hitTestPiece(wx, wy) {
 }
 
 const activePointers = new Map();
-let dragState = null; // { type: 'piece'|'pan'|'pinch', ... }
+let dragState = null;
 
 canvas.addEventListener("pointerdown", (e) => {
   if (state.solving) return;
@@ -2515,7 +2748,6 @@ canvas.addEventListener("pointerdown", (e) => {
   const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
   activePointers.set(e.pointerId, { sx, sy });
 
-  // Two-finger pinch/pan
   if (activePointers.size === 2) {
     const pts = Array.from(activePointers.values());
     const dist = Math.hypot(pts[1].sx - pts[0].sx, pts[1].sy - pts[0].sy);
@@ -2531,7 +2763,6 @@ canvas.addEventListener("pointerdown", (e) => {
 
   const [wx, wy] = screenToWorld(sx, sy);
 
-  // If a tray piece is selected, place it on tap
   if (state.trayPieceId !== null && remainingQty(state.trayPieceId) > 0 && e.button === 0) {
     stopAnimation();
     pushUndo();
@@ -2562,12 +2793,10 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
-  // Otherwise check hit on existing piece
   const hit = e.button === 0 ? hitTestPiece(wx, wy) : null;
   if (hit) {
     stopAnimation();
     const p = hit.piece;
-    // Rotate clicked copy to become canonical representative so dragging feels natural
     if (hit.copyK !== 0) {
       const [rx, ry] = rotPt45(p.x, p.y, hit.copyK);
       p.x = rx; p.y = ry; p.rot = (p.rot + hit.copyK) & 7;
@@ -2848,6 +3077,7 @@ btnExport.addEventListener("click", () => {
   const payload = {
     version: 4,
     centerColor: state.centerColor,
+    customPalette: snapshotPalette(),
     totalBoardPieces: 1 + sorted.length * 8,
     pieces: [{ id: 0, x: 0, y: 0, rot: 0, flipped: false }].concat(
       sorted.map(p => ({
@@ -2896,11 +3126,28 @@ fileInput.addEventListener("change", () => {
 function parseImportedJSON(rawText) {
   const data = JSON.parse(rawText);
   let centerColor = state.centerColor;
+  let customPalette = null;
   const legacyMap = { gray: "white", darkBlue: "black" };
-  if (data && typeof data === "object" && !Array.isArray(data) && data.centerColor) {
-    const mapped = legacyMap[data.centerColor] || data.centerColor;
-    if (PALETTE[mapped]) centerColor = mapped;
+
+  if (data && typeof data === "object" && !Array.isArray(data)) {
+    if (data.customPalette && typeof data.customPalette === "object") {
+      customPalette = data.customPalette;
+    }
+    if (data.centerColor) {
+      const mapped = legacyMap[data.centerColor] || data.centerColor;
+      if (PALETTE[mapped]) {
+        centerColor = mapped;
+      } else {
+        const hex = normalizeHex(mapped);
+        if (hex) {
+          // Match to closest or first shared color if an arbitrary hex was stored in centerColor
+          const matchedKey = SHARED_COLOR_KEYS.find(k => (customPalette && customPalette[k] ? customPalette[k].toLowerCase() : PALETTE[k].fill.toLowerCase()) === hex);
+          if (matchedKey) centerColor = matchedKey;
+        }
+      }
+    }
   }
+
   const list = Array.isArray(data) ? data : (data.pieces || []);
   const parsed = [];
   for (const item of list) {
@@ -2913,15 +3160,17 @@ function parseImportedJSON(rawText) {
     }
   }
   parsed.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
-  return { centerColor, pieces: parsed };
+  return { centerColor, customPalette, pieces: parsed };
 }
 
 document.getElementById("btnLoadApply").addEventListener("click", () => {
   try {
-    const { centerColor, pieces } = parseImportedJSON(jsonPaste.value.trim());
+    const { centerColor, customPalette, pieces } = parseImportedJSON(jsonPaste.value.trim());
     loadModal.classList.remove("open");
+    if (customPalette) restorePaletteSnapshot(customPalette);
     state.centerColor = centerColor;
     renderSwatches();
+    renderTray();
     applySolvedPieces(pieces, pieces.length === 70 ? "Loaded 561 / 561 pcs" : `Loaded ${1 + pieces.length * 8} / 561 pcs`);
   } catch (err) {
     alert("Invalid JSON: " + err.message);
