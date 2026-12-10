@@ -2529,37 +2529,9 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
-   const [wx, wy] = screenToWorld(sx, sy);
+  const [wx, wy] = screenToWorld(sx, sy);
 
-  // 1. Always check if the tap hit an existing piece on the board first
-  const hit = e.button === 0 ? hitTestPiece(wx, wy) : null;
-  if (hit) {
-    stopAnimation();
-    if (state.trayPieceId !== null) {
-      state.trayPieceId = null;
-      renderTray();
-    }
-    const p = hit.piece;
-    // Rotate clicked copy to become canonical representative so dragging feels natural
-    if (hit.copyK !== 0) {
-      const [rx, ry] = rotPt45(p.x, p.y, hit.copyK);
-      p.x = rx; p.y = ry; p.rot = (p.rot + hit.copyK) & 7;
-    }
-    state.selectedUid = p.uid;
-    dragState = {
-      type: "piece",
-      piece: p,
-      offsetX: wx - p.x,
-      offsetY: wy - p.y,
-      moved: false,
-      pushedUndo: false
-    };
-    updateControls();
-    requestRender();
-    return;
-  }
-
-  // 2. Otherwise, if a tray piece is armed, place one copy on empty space and disarm
+  // If a tray piece is selected, place it on tap
   if (state.trayPieceId !== null && remainingQty(state.trayPieceId) > 0 && e.button === 0) {
     stopAnimation();
     pushUndo();
@@ -2574,7 +2546,7 @@ canvas.addEventListener("pointerdown", (e) => {
     };
     state.pieces.push(np);
     state.selectedUid = np.uid;
-    state.trayPieceId = null;
+    if (remainingQty(state.trayPieceId) === 0) state.trayPieceId = null;
     dragState = {
       type: "piece",
       piece: np,
@@ -2589,19 +2561,6 @@ canvas.addEventListener("pointerdown", (e) => {
     requestRender();
     return;
   }
-
-  // 3. Empty board tap with no tray piece armed -> deselect & pan
-  state.selectedUid = null;
-  dragState = {
-    type: "pan",
-    startSx: sx,
-    startSy: sy,
-    startCamX: state.cam.x,
-    startCamY: state.cam.y
-  };
-  updateControls();
-  requestRender();
-});
 
   // Otherwise check hit on existing piece
   const hit = e.button === 0 ? hitTestPiece(wx, wy) : null;
