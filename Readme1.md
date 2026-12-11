@@ -1,7 +1,7 @@
 Mega Octagon Studio
 Mega Octagon Studio is a live, single-file interactive puzzle board and zero-seed solver for Octamandalagon, a 561-piece octagonal mandala tiling puzzle.
 ￼ Play Live: https://inq314.github.io/mega-octagon-studio/
-￼ Technical Deep Dive: README_TECHNICAL.md
+￼ Technical Deep Dive: README.md
 History of the Puzzle
 Octamandalagon was invented in 1980 by Queens, New York artist Florence Siegel. As she recounted in her essay Discovering a Bridge, Siegel was listening to Bach's Goldberg Variations and thinking about the 8 letters of her name when she began reordering the 8 unit-length edge vectors of a regular octagon. Out of 55 possible closed paths, she discovered all 21 non-self-intersecting equilateral 8-gons with four pairs of parallel sides.
 By dissecting 168 unit octagons (21 shapes repeated across 8 radially symmetric slices) and arranging them around 1 intact central unit octagon, she created an embracing Side-13 "mother octagon" mandala (￼ unit octagons).
