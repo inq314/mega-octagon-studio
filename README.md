@@ -1,6 +1,6 @@
 Mega Octagon Studio — Technical Architecture & Solver Specification
 This document describes the algebraic geometry kernel, unit-octagon inventory derivation, exact boundary-chain engine, 4-phase constructive/repair solver, and partial-board auto-completer powering ⁠index.html⁠.
-For a non-technical overview, puzzle history, and user guide, see README.md.
+For a non-technical overview, puzzle history, and user guide, see README1.md.
 1. Problem Formulation & Combinatorial Invariants
 The Mega Octagon (Octamandalagon) is a ￼-symmetric exact-cover tiling problem on a regular octagon of edge length L = 13.
 2. Derivation of the Slice Inventory via Unit-Octagon Dissection
