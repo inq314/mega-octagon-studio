@@ -1576,7 +1576,6 @@ function repairDebtZ8(entries, lockedCount, rng, maxIters) {
       const usedO = new Set([board[start].oi]);
       const frontier = adj[start].filter(c => board[c].oi >= lockedCount);
       while (chosen.length < kSize && frontier.length > 0) {
-        // Prefer excess neighbors
         for (let i = frontier.length - 1; i > 0; i--) {
           const j = Math.floor(rng() * (i + 1));
           const tmp = frontier[i]; frontier[i] = frontier[j]; frontier[j] = tmp;
@@ -1624,7 +1623,6 @@ function repairDebtZ8(entries, lockedCount, rng, maxIters) {
     }
 
     if (!improved) {
-      // Local shuffle around excess nodes to regroup small glue pieces
       for (let tr = 0; tr < 10; tr++) {
         const start = excNodes[Math.floor(rng() * excNodes.length)];
         const chosen = [start];
@@ -1829,7 +1827,6 @@ function runComplete(userPiecesRaw, seed) {
     }
   }
 
-  // Check pairwise + C8 overlap & bounds of user pieces
   const userPolys8 = [];
   const userEdges8 = [];
   for (let ui = 0; ui < userEntries.length; ui++) {
@@ -1860,7 +1857,6 @@ function runComplete(userPiecesRaw, seed) {
     }
   }
 
-  // Smallest enclosing milestone octagon
   let LFirst = 13;
   for (const L of [3, 5, 7, 9, 11, 13]) {
     if (userEntries.every(e => inRegOct(e.pts.map(ptToF), L))) { LFirst = L; break; }
@@ -1932,7 +1928,6 @@ function runComplete(userPiecesRaw, seed) {
     }
   }
 
-  // Assisted fallback: if a tight user deadlock prevented strict locking, allow interior swaps across all pieces
   if (lastCoveredCandidate) {
     self.postMessage({ type: "progress", text: "Strict lock deadlocked · trying assisted interior swap..." });
     const repFlex = repairDebtZ8(lastCoveredCandidate, 0, rng, 120);
@@ -2097,7 +2092,6 @@ function getRegOctVerts(L) {
   return [[-h, -r], [h, -r], [r, -h], [r, h], [h, r], [-h, r], [-r, h], [-r, -h]];
 }
 
-// Precompute snap ticks along Center #0 and Side-13 border
 const STATIC_SNAP_PTS = [];
 {
   for (const v of getRegOctVerts(1)) STATIC_SNAP_PTS.push(v);
@@ -2115,17 +2109,17 @@ const STATIC_SNAP_PTS = [];
  * 2. Application State
  * ========================================================================== */
 const state = {
-  centerColor: "white",          // one of SHARED_COLOR_KEYS
-  pieces: [],                    // slice pieces: { uid, id, x, y, rot, flipped, bornAt? }
+  centerColor: "white",
+  pieces: [],
   nextUid: 1,
   undoStack: [],
-  selectedUid: null,             // selected placed piece on canvas
-  trayPieceId: null,             // selected piece type in tray to place
+  selectedUid: null,
+  trayPieceId: null,
   ghostRot: 0,
   ghostFlipped: false,
   hoverWorld: null,
   animateRings: true,
-  guideMode: 0,                  // 0: All, 1: Octagons, 2: Slices, 3: Off
+  guideMode: 0,
   solving: false,
   animHandle: null,
   animActive: false,
@@ -2609,7 +2603,7 @@ function drawBoard() {
     ctx.restore();
   }
 
-  // 3. Center Octagon #0 (uses one of the 6 shared colors)
+  // 3. Center Octagon #0
   const oct1 = getRegOctVerts(1);
   const cPal = PALETTE[state.centerColor] || PALETTE.white;
   tracePoly(oct1);
@@ -2777,7 +2771,8 @@ canvas.addEventListener("pointerdown", (e) => {
     };
     state.pieces.push(np);
     state.selectedUid = np.uid;
-    if (remainingQty(state.trayPieceId) === 0) state.trayPieceId = null;
+    // Automatically disarm the piece from the tray upon placement
+    state.trayPieceId = null;
     dragState = {
       type: "piece",
       piece: np,
@@ -3071,7 +3066,6 @@ btnTallTray.addEventListener("click", () => {
   setTimeout(() => resizeCanvas(false), 30);
 });
 
-// Export v4 JSON
 btnExport.addEventListener("click", () => {
   const sorted = state.pieces.slice().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
   const payload = {
@@ -3097,7 +3091,6 @@ btnExport.addEventListener("click", () => {
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
 });
 
-// Load JSON Modal
 const loadModal = document.getElementById("loadModal");
 const dropzone = document.getElementById("dropzone");
 const fileInput = document.getElementById("fileInput");
@@ -3140,7 +3133,6 @@ function parseImportedJSON(rawText) {
       } else {
         const hex = normalizeHex(mapped);
         if (hex) {
-          // Match to closest or first shared color if an arbitrary hex was stored in centerColor
           const matchedKey = SHARED_COLOR_KEYS.find(k => (customPalette && customPalette[k] ? customPalette[k].toLowerCase() : PALETTE[k].fill.toLowerCase()) === hex);
           if (matchedKey) centerColor = matchedKey;
         }
@@ -3177,7 +3169,6 @@ document.getElementById("btnLoadApply").addEventListener("click", () => {
   }
 });
 
-// Clear Modal
 const clearModal = document.getElementById("clearModal");
 btnClear.addEventListener("click", () => clearModal.classList.add("open"));
 document.getElementById("btnClearCancel").addEventListener("click", () => clearModal.classList.remove("open"));
@@ -3193,7 +3184,6 @@ document.getElementById("btnClearConfirm").addEventListener("click", () => {
   requestRender();
 });
 
-// Keyboard Shortcuts
 window.addEventListener("keydown", (e) => {
   if (e.target && (e.target.tagName === "TEXTAREA" || e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
   if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(); return; }
