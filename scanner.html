@@ -1,0 +1,1551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+<title>Octamandalagon Screenshot Scanner &amp; Smart PNG Studio</title>
+<style>
+  :root {
+    --bg: #0b101d;
+    --panel: #131b2e;
+    --border: #263352;
+    --text: #e6ecf8;
+    --muted: #8fa1c7;
+    --accent: #4c8bf5;
+    --good: #34d399;
+    --warn: #fbbf24;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+  }
+  header {
+    padding: 12px 18px;
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+  }
+  header h1 {
+    font-size: 16px;
+    margin: 0;
+    font-weight: 650;
+    letter-spacing: 0.2px;
+  }
+  header .sub {
+    font-size: 12px;
+    color: var(--muted);
+  }
+  .toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button, label.btn {
+    background: #1d2944;
+    color: var(--text);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 13px;
+    font-size: 13px;
+    font-weight: 550;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    transition: background 0.15s, border-color 0.15s;
+  }
+  button:hover:not(:disabled), label.btn:hover {
+    background: #27375a;
+    border-color: #3c5385;
+  }
+  button.primary {
+    background: var(--accent);
+    border-color: #669df6;
+    color: #fff;
+  }
+  button.primary:hover:not(:disabled) { background: #3b7be5; }
+  button.good {
+    background: #15803d;
+    border-color: #22c55e;
+    color: #fff;
+  }
+  button.good:hover:not(:disabled) { background: #166534; }
+  button:disabled { opacity: 0.42; cursor: not-allowed; }
+  input[type="file"] { display: none; }
+
+  main {
+    flex: 1;
+    display: grid;
+    grid-template-columns: 1fr 330px;
+    gap: 14px;
+    padding: 14px;
+    max-width: 1500px;
+    width: 100%;
+    margin: 0 auto;
+  }
+  @media (max-width: 900px) {
+    main { grid-template-columns: 1fr; }
+  }
+  .stage {
+    background: #070b14;
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 460px;
+    overflow: hidden;
+  }
+  .stage.dragover {
+    border-color: var(--accent);
+    box-shadow: inset 0 0 0 2px rgba(76, 139, 245, 0.35);
+  }
+  canvas#view {
+    max-width: 100%;
+    max-height: 78vh;
+    display: block;
+  }
+  .drop-hint {
+    position: absolute;
+    text-align: center;
+    padding: 28px;
+    color: var(--muted);
+    pointer-events: none;
+  }
+  .drop-hint strong { color: var(--text); font-size: 15px; display: block; margin-bottom: 6px; }
+
+  .sidebar {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 14px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+    height: fit-content;
+  }
+  .section {
+    border-top: 1px solid var(--border);
+    padding-top: 12px;
+  }
+  .section:first-child { border-top: none; padding-top: 0; }
+  .section h2 {
+    margin: 0 0 8px 0;
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.7px;
+    color: var(--muted);
+  }
+  .status-box {
+    background: #0c1322;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .status-box.ok { border-color: rgba(52, 211, 153, 0.5); }
+  .status-box.err { border-color: rgba(248, 113, 113, 0.55); }
+  .metric-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .metric {
+    background: #0c1322;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+  }
+  .metric .k { font-size: 11px; color: var(--muted); }
+  .metric .v { font-size: 15px; font-weight: 650; margin-top: 2px; }
+  .ctrl-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    font-size: 12.5px;
+    margin-bottom: 8px;
+  }
+  .ctrl-row input[type="range"] { flex: 1; accent-color: var(--accent); }
+  .ctrl-row span.val { width: 52px; text-align: right; font-variant-numeric: tabular-nums; color: var(--muted); }
+  .check-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    margin: 6px 0;
+    cursor: pointer;
+  }
+  .btn-stack { display: flex; flex-direction: column; gap: 8px; }
+  .btn-stack button { justify-content: center; width: 100%; }
+  .note { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>Octamandalagon Screenshot Scanner</h1>
+    <div class="sub">Convert app screenshots to exact 561-piece JSON &amp; Mac-previewable Smart PNGs</div>
+  </div>
+  <div class="toolbar">
+    <label class="btn primary">
+      Upload Screenshot / Smart PNG
+      <input id="fileInput" type="file" accept="image/png,image/jpeg,image/webp" />
+    </label>
+    <button id="btnScan" class="primary" disabled>Scan &amp; Reconstruct</button>
+    <button id="btnStop" disabled>Stop</button>
+  </div>
+</header>
+
+<main>
+  <div id="stage" class="stage">
+    <canvas id="view"></canvas>
+    <div id="dropHint" class="drop-hint">
+      <strong>Drop a Mega Octagon screenshot here</strong>
+      Supports thin or thick border screenshots, or drop a saved Smart PNG to extract its JSON.
+    </div>
+  </div>
+
+  <aside class="sidebar">
+    <div class="section">
+      <h2>Status</h2>
+      <div id="statusBox" class="status-box">Upload or drop a screenshot to begin.</div>
+      <div class="metric-grid">
+        <div class="metric"><div class="k">Pieces Found</div><div id="mPieces" class="v">—</div></div>
+        <div class="metric"><div class="k">Color Match</div><div id="mAcc" class="v">—</div></div>
+        <div class="metric"><div class="k">Center #0</div><div id="mCenter" class="v">—</div></div>
+        <div class="metric"><div class="k">Search Nodes</div><div id="mNodes" class="v">—</div></div>
+      </div>
+    </div>
+
+    <div class="section">
+      <h2>Overlay &amp; Frame Alignment</h2>
+      <div class="ctrl-row">
+        <span>Overlay</span>
+        <input id="slOpacity" type="range" min="0" max="100" value="72" />
+        <span id="vOpacity" class="val">72%</span>
+      </div>
+      <label class="check-row"><input id="chkFrame" type="checkbox" checked /> Show detected Side-13 &amp; #0 frame</label>
+      <div class="ctrl-row">
+        <span>Center X</span>
+        <input id="slCx" type="range" min="-30" max="30" step="0.25" value="0" />
+        <span id="vCx" class="val">0.0</span>
+      </div>
+      <div class="ctrl-row">
+        <span>Center Y</span>
+        <input id="slCy" type="range" min="-30" max="30" step="0.25" value="0" />
+        <span id="vCy" class="val">0.0</span>
+      </div>
+      <div class="ctrl-row">
+        <span>Scale</span>
+        <input id="slSc" type="range" min="-2.5" max="2.5" step="0.02" value="0" />
+        <span id="vSc" class="val">0.00</span>
+      </div>
+      <button id="btnResetFrame" style="width:100%; justify-content:center;" disabled>Reset Auto-Detected Frame</button>
+    </div>
+
+    <div class="section">
+      <h2>Export</h2>
+      <label class="check-row">
+        <input id="chkFlipY" type="checkbox" />
+        Mirror Y-axis on JSON export (use if Studio loads upside-down)
+      </label>
+      <div class="btn-stack" style="margin-top:8px;">
+        <button id="btnExportSmartPng" class="good" disabled>Download Smart PNG (Preview + JSON)</button>
+        <button id="btnExportJson" disabled>Download Plain .json</button>
+      </div>
+      <p class="note" style="margin:10px 0 0;">
+        <strong>Smart PNG</strong> displays directly in Mac Finder &amp; Quick Look while embedding the exact <code>version: 4</code> JSON inside a lossless PNG <code>tEXt</code> chunk. Drop any Smart PNG back here to extract its JSON.
+      </p>
+    </div>
+  </aside>
+</main>
+
+<script id="workerCode" type="javascript/worker">
+const R2 = Math.SQRT2;
+const S = R2 / 2;
+const R13 = 13 * (0.5 + S);
+const COS45 = Array.from({length: 8}, (_, k) => Math.cos(k * Math.PI / 4));
+const SIN45 = Array.from({length: 8}, (_, k) => Math.sin(k * Math.PI / 4));
+
+const EV_Z8 = [
+  [2, 0, 0, 0],  [0, 1, 0, 1],   [0, 0, 2, 0],   [0, -1, 0, 1],
+  [-2, 0, 0, 0], [0, -1, 0, -1], [0, 0, -2, 0],  [0, 1, 0, -1]
+];
+
+const PIECES_DEF = [
+  [1,  "03254761", 1], [2,  "01324576", 1], [3,  "01436572", 1],
+  [4,  "01235746", 1], [5,  "01234576", 1], [6,  "01235476", 1],
+  [7,  "01325476", 1], [8,  "01234765", 1], [9,  "01234675", 1],
+  [10, "01324675", 1], [11, "01324765", 1], [12, "01243576", 1],
+  [13, "01243675", 1], [14, "01236475", 1], [15, "01724536", 1],
+  [16, "01325746", 1], [17, "01324756", 1], [18, "01247536", 1],
+  [19, "02136475", 1], [20, "03257461", 1], [21, "01675342", 1],
+  [23, "0145",    31], [24, "012546",  10], [25, "013475",   3],
+  [26, "012456",   2], [27, "0246",     3]
+];
+
+const COLOR_IDX = {};
+[5, 9, 14, 20].forEach(id => COLOR_IDX[id] = 0);       // pink
+[2, 6, 12].forEach(id => COLOR_IDX[id] = 1);           // red
+[4, 7, 8, 10, 13, 17, 21].forEach(id => COLOR_IDX[id] = 2); // blue
+[1, 3, 11, 15, 16, 18, 19].forEach(id => COLOR_IDX[id] = 3); // black
+[24, 25, 26].forEach(id => COLOR_IDX[id] = 4);         // yellow
+[23, 27].forEach(id => COLOR_IDX[id] = 5);             // white
+
+const ptToF = p => [(p[0] + p[1] * R2) * 0.5, (p[2] + p[3] * R2) * 0.5];
+const addPt = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2], a[3] + b[3]];
+const subPt = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2], a[3] - b[3]];
+const ptKey = p => p[0] + "," + p[1] + "," + p[2] + "," + p[3];
+
+function rotZ8(p, k) {
+  let ax = p[0], bx = p[1], ay = p[2], by = p[3];
+  const steps = k & 7;
+  for (let i = 0; i < steps; i++) {
+    const nax = bx - by;
+    const nbx = (ax - ay) / 2;
+    const nay = bx + by;
+    const nby = (ax + ay) / 2;
+    ax = nax; bx = nbx; ay = nay; by = nby;
+  }
+  return [ax, bx, ay, by];
+}
+
+function makeRegOctEdges(L) {
+  let cur = [-L, 0, -L, -L];
+  const edges = [];
+  for (let d = 0; d < 8; d++) {
+    const ev = EV_Z8[d];
+    const nxt = [cur[0] + L * ev[0], cur[1] + L * ev[1], cur[2] + L * ev[2], cur[3] + L * ev[3]];
+    edges.push([cur, nxt, d]);
+    cur = nxt;
+  }
+  return edges;
+}
+
+function reverseEdges(edges) {
+  return edges.map(e => [e[1], e[0], (e[2] + 4) & 7]);
+}
+
+function lineProj(p, fam) {
+  const [ax, bx, ay, by] = p;
+  if (fam === 0) return [[ay, by], [ax, bx]];
+  if (fam === 2) return [[ax, bx], [ay, by]];
+  if (fam === 1) return [[ay - ax, by - bx], [ax + ay, bx + by]];
+  return [[ax + ay, bx + by], [ay - ax, by - bx]];
+}
+
+function lineUnproj(fam, lk, t) {
+  const [la, lb] = lk, [ta, tb] = t;
+  if (fam === 0) return [ta, tb, la, lb];
+  if (fam === 2) return [la, lb, ta, tb];
+  if (fam === 1) return [(ta - la) / 2, (tb - lb) / 2, (ta + la) / 2, (tb + lb) / 2];
+  return [(la - ta) / 2, (lb - tb) / 2, (la + ta) / 2, (lb + tb) / 2];
+}
+
+function addBoundaryChains(edgesList) {
+  const byLine = new Map();
+  for (let li = 0; li < edgesList.length; li++) {
+    const edges = edgesList[li];
+    for (let ei = 0; ei < edges.length; ei++) {
+      const [p1, p2, d] = edges[ei];
+      const fam = d & 3;
+      const [lk, t1] = lineProj(p1, fam);
+      const [, t2] = lineProj(p2, fam);
+      const key = fam + ":" + lk[0] + "," + lk[1];
+      let bucket = byLine.get(key);
+      if (!bucket) { bucket = { fam, lk, segs: [] }; byLine.set(key, bucket); }
+      if (d < 4) bucket.segs.push([t1, t2, 1]);
+      else bucket.segs.push([t2, t1, -1]);
+    }
+  }
+  const out = [];
+  for (const { fam, lk, segs } of byLine.values()) {
+    const ptMap = new Map();
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      const k1 = s[0][0] + "," + s[0][1];
+      const k2 = s[1][0] + "," + s[1][1];
+      if (!ptMap.has(k1)) ptMap.set(k1, s[0]);
+      if (!ptMap.has(k2)) ptMap.set(k2, s[1]);
+    }
+    const pts = Array.from(ptMap.values()).sort((a, b) => (a[0] + a[1] * R2) - (b[0] + b[1] * R2));
+    const idxMap = new Map();
+    for (let i = 0; i < pts.length; i++) idxMap.set(pts[i][0] + "," + pts[i][1], i);
+    const diff = new Int32Array(pts.length);
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      diff[idxMap.get(s[0][0] + "," + s[0][1])] += s[2];
+      diff[idxMap.get(s[1][0] + "," + s[1][1])] -= s[2];
+    }
+    let cw = 0, rs = 0, rw = 0;
+    for (let i = 0; i < pts.length - 1; i++) {
+      cw += diff[i];
+      if (cw !== rw) {
+        if (rw !== 0) {
+          const plo = lineUnproj(fam, lk, pts[rs]);
+          const phi = lineUnproj(fam, lk, pts[i]);
+          if (rw > 0) { for (let c = 0; c < rw; c++) out.push([plo, phi, fam]); }
+          else { for (let c = 0; c < -rw; c++) out.push([phi, plo, fam + 4]); }
+        }
+        rs = i; rw = cw;
+      }
+    }
+    if (rw !== 0) {
+      const plo = lineUnproj(fam, lk, pts[rs]);
+      const phi = lineUnproj(fam, lk, pts[pts.length - 1]);
+      if (rw > 0) { for (let c = 0; c < rw; c++) out.push([plo, phi, fam]); }
+      else { for (let c = 0; c < -rw; c++) out.push([phi, plo, fam + 4]); }
+    }
+  }
+  return out;
+}
+
+function chainLoops(edges) {
+  const outMap = new Map();
+  for (let i = 0; i < edges.length; i++) {
+    const k = ptKey(edges[i][0]);
+    let arr = outMap.get(k);
+    if (!arr) { arr = []; outMap.set(k, arr); }
+    arr.push([i, edges[i][1], edges[i][2]]);
+  }
+  const used = new Uint8Array(edges.length);
+  const loops = [];
+  for (let si = 0; si < edges.length; si++) {
+    if (used[si]) continue;
+    const lPts = [], lDirs = [];
+    let ci = si;
+    while (!used[ci]) {
+      used[ci] = 1;
+      const [p1, p2, d] = edges[ci];
+      lPts.push(p1); lDirs.push(d);
+      const list = outMap.get(ptKey(p2));
+      if (!list) break;
+      let bestIdx = -1, bestTurn = 99;
+      for (let j = 0; j < list.length; j++) {
+        const cand = list[j];
+        if (used[cand[0]]) continue;
+        const turn = (((d + 4) - cand[2]) & 7) || 8;
+        if (turn < bestTurn) { bestTurn = turn; bestIdx = cand[0]; }
+      }
+      if (bestIdx < 0) break;
+      ci = bestIdx;
+    }
+    const fpts = lPts.map(ptToF);
+    const n = fpts.length;
+    let sa = 0;
+    for (let i = 0; i < n; i++) {
+      const a = fpts[i], b = fpts[(i + 1) % n];
+      sa += a[0] * b[1] - b[0] * a[1];
+    }
+    sa *= 0.5;
+    const corners = [];
+    for (let i = 0; i < n; i++) {
+      const dOut = lDirs[i];
+      const dIn = (lDirs[(i - 1 + n) % n] + 4) & 7;
+      const ao = ((dIn - dOut) & 7) || 8;
+      if (ao !== 4) corners.push([ao, lPts[i], dOut, dIn]);
+    }
+    loops.push({ sa, lPts, lDirs, corners, fpts });
+  }
+  return loops;
+}
+
+function bboxOf(fpts) {
+  let x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+  for (let i = 0; i < fpts.length; i++) {
+    const x = fpts[i][0], y = fpts[i][1];
+    if (x < x0) x0 = x; if (x > x1) x1 = x;
+    if (y < y0) y0 = y; if (y > y1) y1 = y;
+  }
+  return [x0, y0, x1, y1];
+}
+
+function ptInPolyStrict(px, py, fpts) {
+  const n = fpts.length;
+  for (let i = 0; i < n; i++) {
+    const [x1, y1] = fpts[i], [x2, y2] = fpts[(i + 1) % n];
+    const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+    if (l2 > 0) {
+      const t = ((px - x1) * dx + (py - y1) * dy) / l2;
+      if (t >= -1e-6 && t <= 1 + 1e-6) {
+        const cx = x1 + t * dx, cy = y1 + t * dy;
+        if ((px - cx) * (px - cx) + (py - cy) * (py - cy) < 1e-8) return false;
+      }
+    }
+  }
+  let inside = false;
+  for (let i = 0; i < n; i++) {
+    const [x1, y1] = fpts[i], [x2, y2] = fpts[(i + 1) % n];
+    if (((y1 > py) !== (y2 > py)) && (px < (x2 - x1) * (py - y1) / (y2 - y1) + x1)) inside = !inside;
+  }
+  return inside;
+}
+
+function segsCrossStrict(ax, ay, bx, by, cx, cy, dx, dy) {
+  const o1 = (bx - ax) * (cy - ay) - (by - ay) * (cx - ax);
+  const o2 = (bx - ax) * (dy - ay) - (by - ay) * (dx - ax);
+  const o3 = (dx - cx) * (ay - cy) - (dy - cy) * (ax - cx);
+  const o4 = (dx - cx) * (by - cy) - (dy - cy) * (bx - cx);
+  return (o1 * o2 < -1e-6) && (o3 * o4 < -1e-6);
+}
+
+function polysOverlap(f1, bb1, f2, bb2) {
+  const eps = 1e-5;
+  if (bb1[2] <= bb2[0] + eps || bb2[2] <= bb1[0] + eps || bb1[3] <= bb2[1] + eps || bb2[3] <= bb1[1] + eps) return false;
+  const n1 = f1.length, n2 = f2.length;
+  for (let i = 0; i < n1; i++) {
+    const [ax, ay] = f1[i], [bx, by] = f1[(i + 1) % n1];
+    for (let j = 0; j < n2; j++) {
+      const [cx, cy] = f2[j], [dx, dy] = f2[(j + 1) % n2];
+      if (segsCrossStrict(ax, ay, bx, by, cx, cy, dx, dy)) return true;
+    }
+  }
+  for (let i = 0; i < n1; i++) {
+    const [x1, y1] = f1[i], [x2, y2] = f1[(i + 1) % n1];
+    if (ptInPolyStrict(x1, y1, f2) || ptInPolyStrict(0.5 * (x1 + x2), 0.5 * (y1 + y2), f2)) return true;
+  }
+  for (let j = 0; j < n2; j++) {
+    const [x1, y1] = f2[j], [x2, y2] = f2[(j + 1) % n2];
+    if (ptInPolyStrict(x1, y1, f1) || ptInPolyStrict(0.5 * (x1 + x2), 0.5 * (y1 + y2), f1)) return true;
+  }
+  const mx = 0.5 * (f1[0][0] + f1[1][0]), my = 0.5 * (f1[0][1] + f1[1][1]);
+  const ex = f1[1][0] - f1[0][0], ey = f1[1][1] - f1[0][1], el = Math.hypot(ex, ey);
+  if (el > 0) {
+    const px = mx - 0.05 * ey / el, py = my + 0.05 * ex / el;
+    if (ptInPolyStrict(px, py, f1) && ptInPolyStrict(px, py, f2)) return true;
+  }
+  return false;
+}
+
+function inRegOct(fpts) {
+  const r = R13 + 1e-4, rDiag = r * R2;
+  for (let i = 0; i < fpts.length; i++) {
+    const ax = Math.abs(fpts[i][0]), ay = Math.abs(fpts[i][1]);
+    if (ax > r || ay > r || ax + ay > rDiag) return false;
+  }
+  return true;
+}
+
+function distToPolyEdges(px, py, fpts) {
+  let md = 1e9;
+  const n = fpts.length;
+  for (let i = 0; i < n; i++) {
+    const [x1, y1] = fpts[i], [x2, y2] = fpts[(i + 1) % n];
+    const dx = x2 - x1, dy = y2 - y1, l2 = dx * dx + dy * dy;
+    let t = ((px - x1) * dx + (py - y1) * dy) / l2;
+    if (t < 0) t = 0; else if (t > 1) t = 1;
+    const d = Math.hypot(px - (x1 + t * dx), py - (y1 + t * dy));
+    if (d < md) md = d;
+  }
+  return md;
+}
+
+function sampleInteriorPoints(fpts) {
+  const bb = bboxOf(fpts);
+  const pts = [];
+  const minDist = 0.14, step = 0.18;
+  for (let x = bb[0] + minDist; x <= bb[2] - minDist; x += step) {
+    for (let y = bb[1] + minDist; y <= bb[3] - minDist; y += step) {
+      if (ptInPolyStrict(x, y, fpts) && distToPolyEdges(x, y, fpts) >= minDist) pts.push([x, y]);
+    }
+  }
+  if (!pts.length) {
+    let cx = 0, cy = 0;
+    for (const p of fpts) { cx += p[0]; cy += p[1]; }
+    pts.push([cx / fpts.length, cy / fpts.length]);
+  }
+  if (pts.length > 18) {
+    const out = [], sk = pts.length / 18;
+    for (let i = 0; i < 18; i++) out.push(pts[Math.floor(i * sk)]);
+    return out;
+  }
+  return pts;
+}
+
+function buildAllOrients() {
+  const map = {};
+  for (const [pid, seq] of PIECES_DEF) {
+    const baseDirs = seq.split("").map(Number);
+    const pts0 = [[0, 0, 0, 0]];
+    for (let i = 0; i < baseDirs.length - 1; i++) pts0.push(addPt(pts0[pts0.length - 1], EV_Z8[baseDirs[i]]));
+    const f0 = pts0.map(ptToF);
+    let sa0 = 0;
+    for (let i = 0; i < f0.length; i++) {
+      const a = f0[i], b = f0[(i + 1) % f0.length];
+      sa0 += a[0] * b[1] - b[0] * a[1];
+    }
+    sa0 *= 0.5;
+    const isCw = sa0 < 0;
+    const seen = new Set();
+    const out = [];
+    for (const fl of [false, true]) {
+      for (let rot = 0; rot < 8; rot++) {
+        const raw = baseDirs.map(d => fl ? ((4 - d + rot) & 7) : ((d + rot) & 7));
+        const dirs = (isCw !== fl) ? raw.slice().reverse().map(d => (d + 4) & 7) : raw;
+        const verts = [[0, 0, 0, 0]];
+        for (let i = 0; i < dirs.length - 1; i++) verts.push(addPt(verts[verts.length - 1], EV_Z8[dirs[i]]));
+        let mv = verts[0];
+        for (let i = 1; i < verts.length; i++) {
+          const v = verts[i];
+          if (v[0] < mv[0] || (v[0] === mv[0] && (v[1] < mv[1] || (v[1] === mv[1] && (v[2] < mv[2] || (v[2] === mv[2] && v[3] < mv[3])))))) mv = v;
+        }
+        const sig = verts.map(v => ptKey(subPt(v, mv))).sort().join("|");
+        if (seen.has(sig)) continue;
+        seen.add(sig);
+        const vf = verts.map(ptToF);
+        const n = verts.length;
+        const vInfo = [];
+        for (let i = 0; i < n; i++) {
+          const dOut = dirs[i], dIn = (dirs[(i - 1 + n) % n] + 4) & 7;
+          const ao = ((dIn - dOut) & 7) || 8;
+          vInfo.push([ao, verts[i], dOut, dIn]);
+        }
+        const intPts = sampleInteriorPoints(vf);
+        const edgePts = [];
+        for (let i = 0; i < n; i++) {
+          const [x1, y1] = vf[i], [x2, y2] = vf[(i + 1) % n];
+          for (const t of [0.3, 0.5, 0.7]) edgePts.push([x1 * (1 - t) + x2 * t, y1 * (1 - t) + y2 * t]);
+        }
+        out.push({ verts, dirs, vInfo, pa: Math.abs(sa0), rot, fl, intPts, edgePts });
+      }
+    }
+    map[pid] = out;
+  }
+  return map;
+}
+
+const ORIS = buildAllOrients();
+
+self.onmessage = function(e) {
+  const { cMap, seamEdge, W, H, cx, cy, scale } = e.data;
+
+  function scorePlacement(pid, ax, ay, intPts, edgePts, minAcc) {
+    const targetC = COLOR_IDX[pid];
+    let matchCnt = 0, nonSeamCnt = 0, intSeamSum = 0, totInt = 0;
+    for (let i = 0; i < intPts.length; i++) {
+      const wx = ax + intPts[i][0], wy = ay + intPts[i][1];
+      for (let k = 0; k < 8; k++) {
+        const rx = wx * COS45[k] - wy * SIN45[k];
+        const ry = wx * SIN45[k] + wy * COS45[k];
+        const px = Math.round(cx + rx * scale);
+        const py = Math.round(cy + ry * scale);
+        if (px >= 0 && px < W && py >= 0 && py < H) {
+          totInt++;
+          const c = cMap[py * W + px];
+          if (c >= 0) {
+            nonSeamCnt++;
+            if (c === targetC) matchCnt++;
+          } else {
+            intSeamSum++;
+          }
+        }
+      }
+    }
+    if (totInt === 0) return [-999, 0, 1];
+    const colorAcc = matchCnt / Math.max(1, nonSeamCnt);
+    const intSeamFrac = intSeamSum / totInt;
+    if (colorAcc < minAcc) return [-100 + colorAcc, colorAcc, intSeamFrac];
+
+    let esum = 0, ecnt = 0;
+    for (let i = 0; i < edgePts.length; i++) {
+      const wx = ax + edgePts[i][0], wy = ay + edgePts[i][1];
+      for (let k = 0; k < 8; k += 2) {
+        const rx = wx * COS45[k] - wy * SIN45[k];
+        const ry = wx * SIN45[k] + wy * COS45[k];
+        const px = Math.round(cx + rx * scale);
+        const py = Math.round(cy + ry * scale);
+        if (px >= 0 && px < W && py >= 0 && py < H) {
+          esum += seamEdge[py * W + px];
+          ecnt++;
+        }
+      }
+    }
+    const edgeScore = esum / Math.max(1, ecnt);
+    const score = 4.0 * colorAcc - 3.5 * intSeamFrac + 1.2 * edgeScore;
+    return [score, colorAcc, intSeamFrac];
+  }
+
+  function runSearch(minAcc, maxNodes) {
+    const outer = makeRegOctEdges(13);
+    const inner = reverseEdges(makeRegOctEdges(1));
+    const initEdges = addBoundaryChains([outer, inner]);
+    const c0f = makeRegOctEdges(1).map(ed => ptToF(ed[0]));
+    const initPlaced = [[c0f, bboxOf(c0f)]];
+    const initQty = {};
+    for (const [pid, , q] of PIECES_DEF) initQty[pid] = q;
+
+    let nodes = 0, bestDepth = 0, bestPartial = [];
+
+    function bt(edges, placedF, qty, sol) {
+      nodes++;
+      if (sol.length > bestDepth) {
+        bestDepth = sol.length;
+        bestPartial = sol.slice();
+        self.postMessage({ type: "progress", depth: bestDepth, nodes });
+      }
+      if (!edges.length) return sol;
+      if (nodes > maxNodes) return null;
+
+      const loops = chainLoops(edges);
+      let remArea = 0;
+      const posLoops = [];
+      for (const l of loops) {
+        remArea += l.sa;
+        if (l.sa > 0) {
+          if (l.sa < 0.65) return null;
+          posLoops.push(l);
+        }
+      }
+      if (remArea < 0.1) return sol;
+
+      let target = null;
+      const smallPos = posLoops.filter(l => l.sa < 60);
+      if (smallPos.length) {
+        smallPos.sort((a, b) => a.sa - b.sa);
+        const comp = smallPos[0];
+        if (!comp.corners.length) return null;
+        comp.corners.sort((a, b) => a[0] - b[0]);
+        target = comp.corners[0];
+      } else {
+        let bestK = null;
+        for (const l of loops) {
+          for (const c of l.corners) {
+            const [ang, pt] = c;
+            const [fx, fy] = ptToF(pt);
+            const r = Math.round(Math.hypot(fx, fy) * 100) / 100;
+            const sharp = ang <= 2 ? 0 : 1;
+            if (!bestK || sharp < bestK[0] || (sharp === bestK[0] && (r < bestK[1] || (r === bestK[1] && ang < bestK[2])))) {
+              bestK = [sharp, r, ang];
+              target = c;
+            }
+          }
+        }
+      }
+      if (!target) return null;
+      const [tAng, tv, tDout, tDin] = target;
+
+      const cands = [];
+      for (const [pid] of PIECES_DEF) {
+        if (qty[pid] <= 0) continue;
+        const oris = ORIS[pid];
+        for (let oi = 0; oi < oris.length; oi++) {
+          const o = oris[oi];
+          if (o.pa * 8 > remArea + 0.05) continue;
+          for (let vi = 0; vi < o.vInfo.length; vi++) {
+            const [vang, vp, vdout, vdin] = o.vInfo[vi];
+            if (vang > tAng || (vdout !== tDout && vdin !== tDin)) continue;
+            const anchor = subPt(tv, vp);
+            const [ax, ay] = ptToF(anchor);
+            const [vscore, cacc, isfrac] = scorePlacement(pid, ax, ay, o.intPts, o.edgePts, minAcc);
+            if (cacc < minAcc) continue;
+
+            const pts = o.verts.map(v => addPt(v, anchor));
+            const f0 = pts.map(ptToF);
+            if (!inRegOct(f0)) continue;
+            const bb0 = bboxOf(f0);
+
+            const fAll = [f0], bbAll = [bb0], ptsAll = [pts], dirsAll = [o.dirs];
+            let ok = true;
+            for (let k = 1; k < 8; k++) {
+              const pk = pts.map(p => rotZ8(p, k));
+              const fk = pk.map(ptToF);
+              const bbk = bboxOf(fk);
+              if (polysOverlap(f0, bb0, fk, bbk)) { ok = false; break; }
+              fAll.push(fk); bbAll.push(bbk); ptsAll.push(pk); dirsAll.push(o.dirs.map(d => (d + k) & 7));
+            }
+            if (!ok) continue;
+            for (let pi = 0; pi < placedF.length; pi++) {
+              if (polysOverlap(f0, bb0, placedF[pi][0], placedF[pi][1])) { ok = false; break; }
+            }
+            if (!ok) continue;
+
+            const exactC = (vang === tAng && vdout === tDout && vdin === tDin) ? 0.25 : 0;
+            cands.push({ score: vscore + exactC, pid, rot: o.rot, fl: o.fl, ptsAll, dirsAll, fAll, bbAll, pa: o.pa, cacc, isfrac });
+          }
+        }
+      }
+
+      cands.sort((a, b) => b.score - a.score);
+      const limit = Math.min(6, cands.length);
+      for (let i = 0; i < limit; i++) {
+        const c = cands[i];
+        const chains = [edges];
+        const n = c.ptsAll[0].length;
+        for (let k = 0; k < 8; k++) {
+          const pk = c.ptsAll[k], dk = c.dirsAll[k];
+          const pe = [];
+          for (let j = 0; j < n; j++) pe.push([pk[j], pk[(j + 1) % n], dk[j]]);
+          chains.push(reverseEdges(pe));
+        }
+        const nxtEdges = addBoundaryChains(chains);
+        const nxtLoops = chainLoops(nxtEdges);
+        let nxtArea = 0, badHole = false;
+        for (const l of nxtLoops) {
+          nxtArea += l.sa;
+          if (l.sa > 0 && l.sa < 0.65) badHole = true;
+        }
+        if (badHole || Math.abs(nxtArea - (remArea - 8 * c.pa)) > 0.05) continue;
+
+        let mx = 0, my = 0;
+        for (const p of c.fAll[0]) { mx += p[0]; my += p[1]; }
+        mx /= n; my /= n;
+
+        qty[c.pid]--;
+        const nextPlaced = placedF.slice();
+        for (let k = 0; k < 8; k++) nextPlaced.push([c.fAll[k], c.bbAll[k]]);
+        const res = bt(nxtEdges, nextPlaced, qty, sol.concat([{
+          id: c.pid, x: mx, y: my, rot: c.rot, flipped: c.fl, cacc: c.cacc
+        }]));
+        if (res) return res;
+        qty[c.pid]++;
+      }
+      return null;
+    }
+
+    const sol = bt(initEdges, initPlaced, initQty, []);
+    return { sol, bestPartial, nodes };
+  }
+
+  let out = runSearch(0.65, 2500);
+  if (!out.sol) {
+    self.postMessage({ type: "progress", depth: out.bestPartial.length, nodes: out.nodes, note: "Retrying with relaxed color threshold..." });
+    out = runSearch(0.45, 6000);
+  }
+  self.postMessage({ type: "done", sol: out.sol, partial: out.bestPartial, nodes: out.nodes });
+};
+</script>
+
+<script>
+const R2 = Math.SQRT2;
+const S = R2 / 2;
+const R13 = 13 * (0.5 + S);
+const EV = [[1,0],[S,S],[0,1],[-S,S],[-1,0],[-S,-S],[0,-1],[S,-S]];
+
+const PIECE_SEQS = {
+  0: "01234567",
+  1: "03254761", 2: "01324576", 3: "01436572", 4: "01235746", 5: "01234576",
+  6: "01235476", 7: "01325476", 8: "01234765", 9: "01234675", 10: "01324675",
+  11: "01324765", 12: "01243576", 13: "01243675", 14: "01236475", 15: "01724536",
+  16: "01325746", 17: "01324756", 18: "01247536", 19: "02136475", 20: "03257461",
+  21: "01675342", 23: "0145", 24: "012546", 25: "013475", 26: "012456", 27: "0246"
+};
+
+const PALETTE_RGB = [
+  [224, 166, 186], // 0 pink
+  [190,  62,  54], // 1 red
+  [ 68, 122, 186], // 2 blue
+  [ 22,  28,  40], // 3 black
+  [226, 186,  82], // 4 yellow
+  [232, 231, 224]  // 5 white
+];
+const COLOR_NAMES = ["pink", "red", "blue", "black", "yellow", "white"];
+const COLOR_HEX = {
+  pink: "#e0a6ba", red: "#be3e36", blue: "#447aba",
+  black: "#161c28", yellow: "#e2ba52", white: "#e8e7e0"
+};
+const PIECE_COLOR = {};
+[5,9,14,20].forEach(i => PIECE_COLOR[i] = "pink");
+[2,6,12].forEach(i => PIECE_COLOR[i] = "red");
+[4,7,8,10,13,17,21].forEach(i => PIECE_COLOR[i] = "blue");
+[1,3,11,15,16,18,19].forEach(i => PIECE_COLOR[i] = "black");
+[24,25,26].forEach(i => PIECE_COLOR[i] = "yellow");
+[23,27].forEach(i => PIECE_COLOR[i] = "white");
+
+function baseVertsCentered(pid) {
+  const seq = PIECE_SEQS[pid];
+  const pts = [[0, 0]];
+  for (let i = 0; i < seq.length - 1; i++) {
+    const ev = EV[+seq[i]];
+    pts.push([pts[pts.length - 1][0] + ev[0], pts[pts.length - 1][1] + ev[1]]);
+  }
+  let cx = 0, cy = 0;
+  for (const p of pts) { cx += p[0]; cy += p[1]; }
+  cx /= pts.length; cy /= pts.length;
+  return pts.map(p => [p[0] - cx, p[1] - cy]);
+}
+const BASE_VERTS = {};
+Object.keys(PIECE_SEQS).forEach(k => BASE_VERTS[k] = baseVertsCentered(+k));
+
+function polyForPiece(p) {
+  const pts = BASE_VERTS[p.id];
+  const ang = p.rot * Math.PI / 4;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  return pts.map(([px, py]) => {
+    const fx = p.flipped ? -px : px;
+    return [fx * ca - py * sa + p.x, fx * sa + py * sa * 0 + (fx * sa + py * ca) + p.y];
+  });
+}
+
+// Clean exact transform without redundancy
+function getPiecePoly(p) {
+  const pts = BASE_VERTS[p.id];
+  const ang = p.rot * Math.PI / 4;
+  const ca = Math.cos(ang), sa = Math.sin(ang);
+  return pts.map(([px, py]) => {
+    const fx = p.flipped ? -px : px;
+    return [fx * ca - py * sa + p.x, fx * sa + py * ca + p.y];
+  });
+}
+
+// App State
+const state = {
+  img: null,
+  fileName: "octamandalagon_scan",
+  workW: 0, workH: 0,
+  workData: null,
+  autoFrame: { cx: 0, cy: 0, scale: 1 },
+  frame: { cx: 0, cy: 0, scale: 1 },
+  centerColor: "white",
+  solution: null, // array of 70 slice pieces (excluding #0)
+  worker: null
+};
+
+const els = {
+  stage: document.getElementById("stage"),
+  view: document.getElementById("view"),
+  dropHint: document.getElementById("dropHint"),
+  fileInput: document.getElementById("fileInput"),
+  btnScan: document.getElementById("btnScan"),
+  btnStop: document.getElementById("btnStop"),
+  btnResetFrame: document.getElementById("btnResetFrame"),
+  btnExportJson: document.getElementById("btnExportJson"),
+  btnExportSmartPng: document.getElementById("btnExportSmartPng"),
+  statusBox: document.getElementById("statusBox"),
+  mPieces: document.getElementById("mPieces"),
+  mAcc: document.getElementById("mAcc"),
+  mCenter: document.getElementById("mCenter"),
+  mNodes: document.getElementById("mNodes"),
+  slOpacity: document.getElementById("slOpacity"),
+  vOpacity: document.getElementById("vOpacity"),
+  chkFrame: document.getElementById("chkFrame"),
+  slCx: document.getElementById("slCx"), vCx: document.getElementById("vCx"),
+  slCy: document.getElementById("slCy"), vCy: document.getElementById("vCy"),
+  slSc: document.getElementById("slSc"), vSc: document.getElementById("vSc"),
+  chkFlipY: document.getElementById("chkFlipY")
+};
+
+function setStatus(msg, cls = "") {
+  els.statusBox.textContent = msg;
+  els.statusBox.className = "status-box" + (cls ? " " + cls : "");
+}
+
+// --- Pure JS Image Processing & Auto-Frame Detection ---
+function medianOf(arr) {
+  if (!arr.length) return 0;
+  const s = arr.slice().sort((a, b) => a - b);
+  return s[s.length >> 1];
+}
+
+function buildMapsAndDetectFrame(imgData) {
+  const W = imgData.width, H = imgData.height, d = imgData.data;
+
+  // 1. Background estimate from mid-left/right strips
+  const bgR = [], bgG = [], bgB = [];
+  const sw = Math.max(3, Math.floor(W / 60));
+  for (let y = Math.floor(H * 0.25); y < Math.floor(H * 0.75); y += 2) {
+    for (let x = 0; x < sw; x++) {
+      let i = (y * W + x) * 4; bgR.push(d[i]); bgG.push(d[i+1]); bgB.push(d[i+2]);
+      i = (y * W + (W - 1 - x)) * 4; bgR.push(d[i]); bgG.push(d[i+1]); bgB.push(d[i+2]);
+    }
+  }
+  const bg = [medianOf(bgR), medianOf(bgG), medianOf(bgB)];
+
+  // 2. Foreground mask + 1D run-length filter (>=12px both H and V) to erase UI lines
+  const fg = new Uint8Array(W * H);
+  for (let i = 0, p = 0; p < W * H; p++, i += 4) {
+    const diff = Math.abs(d[i] - bg[0]) + Math.abs(d[i+1] - bg[1]) + Math.abs(d[i+2] - bg[2]);
+    if (diff > 24) fg[p] = 1;
+  }
+  const thickH = new Uint8Array(W * H);
+  const minRun = Math.max(10, Math.floor(Math.min(W, H) * 0.014));
+  for (let y = 0; y < H; y++) {
+    let x = 0;
+    while (x < W) {
+      if (!fg[y * W + x]) { x++; continue; }
+      let x2 = x;
+      while (x2 < W && fg[y * W + x2]) x2++;
+      if (x2 - x >= minRun) { for (let k = x; k < x2; k++) thickH[y * W + k] = 1; }
+      x = x2;
+    }
+  }
+  const thick = new Uint8Array(W * H);
+  for (let x = 0; x < W; x++) {
+    let y = 0;
+    while (y < H) {
+      if (!thickH[y * W + x]) { y++; continue; }
+      let y2 = y;
+      while (y2 < H && thickH[y2 * W + x]) y2++;
+      if (y2 - y >= minRun) { for (let k = y; k < y2; k++) thick[k * W + x] = 1; }
+      y = y2;
+    }
+  }
+
+  // 3. Find largest connected component on 4x downsampled grid (fast, includes black holes via 3x3 close)
+  const ds = 4, dW = Math.ceil(W / ds), dH = Math.ceil(H / ds);
+  const grid = new Uint8Array(dW * dH);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      if (thick[y * W + x]) grid[(y >> 2) * dW + (x >> 2)] = 1;
+    }
+  }
+  // Dilate 2x then erode 2x on downsampled grid to close black pieces cleanly
+  function morph(src, rad, isDilate) {
+    const dst = new Uint8Array(dW * dH);
+    for (let y = 0; y < dH; y++) {
+      for (let x = 0; x < dW; x++) {
+        let hit = isDilate ? 0 : 1;
+        for (let dy = -rad; dy <= rad; dy++) {
+          const yy = y + dy; if (yy < 0 || yy >= dH) { if (!isDilate) hit = 0; continue; }
+          for (let dx = -rad; dx <= rad; dx++) {
+            const xx = x + dx; if (xx < 0 || xx >= dW) { if (!isDilate) hit = 0; continue; }
+            const v = src[yy * dW + xx];
+            if (isDilate && v) { hit = 1; break; }
+            if (!isDilate && !v) { hit = 0; break; }
+          }
+          if ((isDilate && hit) || (!isDilate && !hit)) break;
+        }
+        dst[y * dW + x] = hit;
+      }
+    }
+    return dst;
+  }
+  const closed = morph(morph(grid, 3, true), 3, false);
+
+  // BFS largest component
+  const vis = new Uint8Array(dW * dH);
+  let bestComp = [];
+  for (let i = 0; i < dW * dH; i++) {
+    if (!closed[i] || vis[i]) continue;
+    const q = [i]; vis[i] = 1;
+    for (let qi = 0; qi < q.length; qi++) {
+      const cur = q[qi], cx_ = cur % dW, cy_ = (cur / dW) | 0;
+      const nb = [[cx_-1,cy_],[cx_+1,cy_],[cx_,cy_-1],[cx_,cy_+1]];
+      for (const [nx, ny] of nb) {
+        if (nx >= 0 && nx < dW && ny >= 0 && ny < dH) {
+          const ni = ny * dW + nx;
+          if (closed[ni] && !vis[ni]) { vis[ni] = 1; q.push(ni); }
+        }
+      }
+    }
+    if (q.length > bestComp.length) bestComp = q;
+  }
+  let bx0 = dW, bx1 = 0, by0 = dH, by1 = 0;
+  const compMask = new Uint8Array(dW * dH);
+  for (const idx of bestComp) {
+    compMask[idx] = 1;
+    const x = idx % dW, y = (idx / dW) | 0;
+    if (x < bx0) bx0 = x; if (x > bx1) bx1 = x;
+    if (y < by0) by0 = y; if (y > by1) by1 = y;
+  }
+
+  // Refine flat edges on full-res `thick` constrained to `compMask`
+  const cx0 = (bx0 + bx1) * 2, cy0 = (by0 + by1) * 2;
+  const bw = (bx1 - bx0) * ds, bh = (by1 - by0) * ds;
+  const size0 = Math.abs(bw - bh) > 12 ? Math.min(bw, bh) : 0.5 * (bw + bh);
+  const bxLo = Math.max(0, Math.floor(cx0 - size0 * 0.14)), bxHi = Math.min(W - 1, Math.floor(cx0 + size0 * 0.14));
+  const byLo = Math.max(0, Math.floor(cy0 - size0 * 0.14)), byHi = Math.min(H - 1, Math.floor(cy0 + size0 * 0.14));
+
+  const tops = [], bots = [], lefts = [], rights = [];
+  for (let x = bxLo; x <= bxHi; x++) {
+    let t = -1, b = -1;
+    for (let y = Math.max(0, by0 * ds - 4); y <= Math.min(H - 1, (by1 + 1) * ds + 4); y++) {
+      if (compMask[(y >> 2) * dW + (x >> 2)] && fg[y * W + x]) { if (t < 0) t = y; b = y; }
+    }
+    if (t >= 0 && b - t > size0 * 0.6) { tops.push(t); bots.push(b); }
+  }
+  for (let y = byLo; y <= byHi; y++) {
+    let l = -1, r = -1;
+    for (let x = Math.max(0, bx0 * ds - 4); x <= Math.min(W - 1, (bx1 + 1) * ds + 4); x++) {
+      if (compMask[(y >> 2) * dW + (x >> 2)] && fg[y * W + x]) { if (l < 0) l = x; r = x; }
+    }
+    if (l >= 0 && r - l > size0 * 0.6) { lefts.push(l); rights.push(r); }
+  }
+  let cx = 0.5 * (medianOf(lefts) + medianOf(rights));
+  let cy = 0.5 * (medianOf(tops) + medianOf(bots));
+  let scale = 0.5 * ((medianOf(rights) - medianOf(lefts)) + (medianOf(bots) - medianOf(tops))) / (2 * R13);
+
+  // 4. Build color map & seam map
+  const lum = new Float32Array(W * H);
+  const cMap = new Int8Array(W * H);
+  const seamRaw = new Float32Array(W * H);
+  for (let p = 0, i = 0; p < W * H; p++, i += 4) {
+    const r = d[i], g = d[i+1], b = d[i+2];
+    const l = 0.299 * r + 0.587 * g + 0.114 * b;
+    lum[p] = l;
+    const sat = Math.max(r, g, b) - Math.min(r, g, b);
+    let bestC = 0, minD2 = 1e9;
+    for (let c = 0; c < 6; c++) {
+      const dr = r - PALETTE_RGB[c][0], dg = g - PALETTE_RGB[c][1], db = b - PALETTE_RGB[c][2];
+      const d2 = dr * dr + dg * dg + db * db;
+      if (d2 < minD2) { minD2 = d2; bestC = c; }
+    }
+    const isGraySeam = (sat < 42 && l > 48 && l < 175);
+    const isSeam = isGraySeam || (minD2 > 58 * 58);
+    cMap[p] = isSeam ? -1 : bestC;
+    seamRaw[p] = isSeam ? 0.85 : 0;
+  }
+
+  // Sobel gradient added into seamRaw
+  for (let y = 1; y < H - 1; y++) {
+    for (let x = 1; x < W - 1; x++) {
+      const p = y * W + x;
+      const gx = -lum[p - W - 1] + lum[p - W + 1] - 2 * lum[p - 1] + 2 * lum[p + 1] - lum[p + W - 1] + lum[p + W + 1];
+      const gy = -lum[p - W - 1] - 2 * lum[p - W] - lum[p - W + 1] + lum[p + W - 1] + 2 * lum[p + W] + lum[p + W + 1];
+      const g = Math.min(1, Math.hypot(gx, gy) / 160);
+      seamRaw[p] = Math.min(1, seamRaw[p] + g * 0.45);
+    }
+  }
+
+  // Fast separable 5-tap box blur for seamEdge
+  const tmp = new Float32Array(W * H);
+  const seamEdge = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) {
+    for (let x = 2; x < W - 2; x++) {
+      const p = y * W + x;
+      tmp[p] = (seamRaw[p-2] + seamRaw[p-1] + seamRaw[p] + seamRaw[p+1] + seamRaw[p+2]) * 0.2;
+    }
+  }
+  for (let y = 2; y < H - 2; y++) {
+    for (let x = 0; x < W; x++) {
+      const p = y * W + x;
+      seamEdge[p] = (tmp[p-2*W] + tmp[p-W] + tmp[p] + tmp[p+W] + tmp[p+2*W]) * 0.2;
+    }
+  }
+
+  // 5. Sub-pixel alignment of Center #0 and Side-13 to seamEdge
+  function octSamples(L, nPerEdge) {
+    let x = -L * 0.5, y = -L * (0.5 + S);
+    const pts = [];
+    for (let d = 0; d < 8; d++) {
+      const nx = x + L * EV[d][0], ny = y + L * EV[d][1];
+      for (let k = 1; k < nPerEdge; k++) {
+        const t = k / nPerEdge;
+        pts.push([x * (1 - t) + nx * t, y * (1 - t) + ny * t]);
+      }
+      x = nx; y = ny;
+    }
+    return pts;
+  }
+  const pts1 = octSamples(1, 10), pts13 = octSamples(13, 18);
+  function scoreFrame(cx_, cy_, sc_) {
+    let s1 = 0, s13 = 0;
+    for (const [wx, wy] of pts1) {
+      const px = Math.max(0, Math.min(W - 1, Math.round(cx_ + wx * sc_)));
+      const py = Math.max(0, Math.min(H - 1, Math.round(cy_ + wy * sc_)));
+      s1 += seamEdge[py * W + px];
+    }
+    for (const [wx, wy] of pts13) {
+      const px = Math.max(0, Math.min(W - 1, Math.round(cx_ + wx * sc_)));
+      const py = Math.max(0, Math.min(H - 1, Math.round(cy_ + wy * sc_)));
+      s13 += seamEdge[py * W + px];
+    }
+    return 1.5 * (s1 / pts1.length) + (s13 / pts13.length);
+  }
+
+  let bestV = scoreFrame(cx, cy, scale);
+  const scMin = scale * 0.968, scMax = scale * 1.006;
+  for (let i = 0; i <= 60; i++) {
+    const scTry = scMin + (scMax - scMin) * (i / 60);
+    const v = scoreFrame(cx, cy, scTry);
+    if (v > bestV) { bestV = v; scale = scTry; }
+  }
+  for (const [stepXY, stepS] of [[2.0, 0.08], [0.8, 0.03], [0.25, 0.01]]) {
+    let imp = true;
+    while (imp) {
+      imp = false;
+      for (const dcx of [-stepXY, 0, stepXY]) {
+        for (const dcy of [-stepXY, 0, stepXY]) {
+          for (const dsc of [-stepS, 0, stepS]) {
+            if (!dcx && !dcy && !dsc) continue;
+            const v = scoreFrame(cx + dcx, cy + dcy, scale + dsc);
+            if (v > bestV + 1e-5) { bestV = v; cx += dcx; cy += dcy; scale += dsc; imp = true; }
+          }
+        }
+      }
+    }
+  }
+
+  // Detect Center #0 color
+  const counts = new Int32Array(6);
+  const r0 = Math.max(4, Math.floor(scale * 0.45));
+  for (let dy = -r0; dy <= r0; dy++) {
+    for (let dx = -r0; dx <= r0; dx++) {
+      const px = Math.round(cx + dx), py = Math.round(cy + dy);
+      if (px >= 0 && px < W && py >= 0 && py < H) {
+        const c = cMap[py * W + px];
+        if (c >= 0) counts[c]++;
+      }
+    }
+  }
+  let cBest = 5;
+  for (let c = 0; c < 6; c++) if (counts[c] > counts[cBest]) cBest = c;
+
+  return { cx, cy, scale, cMap, seamEdge, centerColor: COLOR_NAMES[cBest] };
+}
+
+// --- Rendering ---
+function drawView() {
+  const canvas = els.view;
+  const ctx = canvas.getContext("2d");
+  if (!state.img) return;
+  canvas.width = state.workW;
+  canvas.height = state.workH;
+  ctx.clearRect(0, 0, canvas.width, canvas.height);
+  ctx.drawImage(state.img, 0, 0, canvas.width, canvas.height);
+
+  const { cx, cy, scale } = state.frame;
+
+  // Draw reconstructed overlay if present
+  const opacity = (+els.slOpacity.value) / 100;
+  if (state.solution && opacity > 0.01) {
+    ctx.save();
+    ctx.globalAlpha = opacity;
+    drawPuzzlePieces(ctx, state.solution, state.centerColor, cx, cy, scale, Math.max(1.2, scale * 0.04));
+    ctx.restore();
+  }
+
+  // Draw detected alignment wireframe
+  if (els.chkFrame.checked) {
+    ctx.save();
+    ctx.strokeStyle = "#34d399";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 4]);
+    for (const L of [1, 13]) {
+      ctx.beginPath();
+      let wx = -L * 0.5, wy = -L * (0.5 + S);
+      ctx.moveTo(cx + wx * scale, cy + wy * scale);
+      for (let d = 0; d < 8; d++) {
+        wx += L * EV[d][0]; wy += L * EV[d][1];
+        ctx.lineTo(cx + wx * scale, cy + wy * scale);
+      }
+      ctx.closePath();
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+function drawPuzzlePieces(ctx, slicePieces, centerColor, cx, cy, scale, strokeW) {
+  function drawPoly(pts, fill, isBlack) {
+    ctx.beginPath();
+    ctx.moveTo(cx + pts[0][0] * scale, cy + pts[0][1] * scale);
+    for (let i = 1; i < pts.length; i++) ctx.lineTo(cx + pts[i][0] * scale, cy + pts[i][1] * scale);
+    ctx.closePath();
+    ctx.fillStyle = fill;
+    ctx.fill();
+    ctx.strokeStyle = isBlack ? "#6e7b94" : "#3a4559";
+    ctx.lineWidth = strokeW;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
+  // Center #0
+  drawPoly(BASE_VERTS[0], COLOR_HEX[centerColor] || COLOR_HEX.white, centerColor === "black");
+  // 8 rotated copies of each slice piece
+  for (const p of slicePieces) {
+    const poly = getPiecePoly(p);
+    const colName = PIECE_COLOR[p.id];
+    const hex = COLOR_HEX[colName];
+    for (let k = 0; k < 8; k++) {
+      const ca = Math.cos(k * Math.PI / 4), sa = Math.sin(k * Math.PI / 4);
+      const rp = poly.map(([x, y]) => [x * ca - y * sa, x * sa + y * ca]);
+      drawPoly(rp, hex, colName === "black");
+    }
+  }
+}
+
+// --- JSON Formatting & Smart PNG Metadata Codec ---
+function buildExportJsonObj() {
+  const flipY = els.chkFlipY.checked;
+  const pieces = [{ id: 0, x: 0, y: 0, rot: 0, flipped: false }];
+  for (const p of state.solution) {
+    let x = p.x, y = p.y, rot = p.rot, flipped = p.flipped;
+    if (flipY) {
+      // Vertical mirror (y -> -y) is equivalent to: flip_x, rotate by (4 - rot) mod 8, negate y
+      y = -y;
+      flipped = !flipped;
+      rot = (4 - rot) & 7;
+    }
+    pieces.push({
+      id: p.id,
+      x: +x.toFixed(6),
+      y: +y.toFixed(6),
+      rot,
+      flipped
+    });
+  }
+  return {
+    version: 4,
+    centerColor: state.centerColor,
+    totalBoardPieces: 1 + state.solution.length * 8,
+    pieces
+  };
+}
+
+// CRC-32 table for PNG chunks
+const CRC_TABLE = new Uint32Array(256);
+for (let n = 0; n < 256; n++) {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+  CRC_TABLE[n] = c >>> 0;
+}
+function crc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function injectPngTextChunk(pngBytes, keyword, text) {
+  const enc = new TextEncoder();
+  const keyB = enc.encode(keyword);
+  const txtB = enc.encode(text);
+  const dataLen = keyB.length + 1 + txtB.length;
+  const chunk = new Uint8Array(12 + dataLen);
+  const dv = new DataView(chunk.buffer);
+  dv.setUint32(0, dataLen);
+  chunk[4] = 0x74; chunk[5] = 0x45; chunk[6] = 0x58; chunk[7] = 0x74; // "tEXt"
+  chunk.set(keyB, 8);
+  chunk[8 + keyB.length] = 0;
+  chunk.set(txtB, 9 + keyB.length);
+  dv.setUint32(8 + dataLen, crc32(chunk.subarray(4, 8 + dataLen)));
+
+  // Insert right before IEND (last 12 bytes of a valid PNG)
+  const iendPos = pngBytes.length - 12;
+  const out = new Uint8Array(pngBytes.length + chunk.length);
+  out.set(pngBytes.subarray(0, iendPos), 0);
+  out.set(chunk, iendPos);
+  out.set(pngBytes.subarray(iendPos), iendPos + chunk.length);
+  return out;
+}
+
+function extractPngTextChunk(bytes, keyword) {
+  if (bytes.length < 24 || bytes[0] !== 0x89 || bytes[1] !== 0x50) return null;
+  const dv = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+  const dec = new TextDecoder();
+  let off = 8;
+  while (off + 12 <= bytes.length) {
+    const len = dv.getUint32(off);
+    const type = dec.decode(bytes.subarray(off + 4, off + 8));
+    if (type === "tEXt" && off + 8 + len <= bytes.length) {
+      const payload = bytes.subarray(off + 8, off + 8 + len);
+      const nul = payload.indexOf(0);
+      if (nul > 0 && dec.decode(payload.subarray(0, nul)) === keyword) {
+        return dec.decode(payload.subarray(nul + 1));
+      }
+    }
+    off += 12 + len;
+  }
+  return null;
+}
+
+function downloadBlob(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = filename;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+// --- Workflow Handlers ---
+function loadFile(file) {
+  if (!file) return;
+  stopWorker();
+  state.fileName = file.name.replace(/\.[^.]+$/, "");
+  state.solution = null;
+  els.btnExportJson.disabled = true;
+  els.btnExportSmartPng.disabled = true;
+
+  // First check if this is already a Smart PNG with embedded JSON!
+  const fr = new FileReader();
+  fr.onload = () => {
+    const bytes = new Uint8Array(fr.result);
+    const embedded = extractPngTextChunk(bytes, "MegaOctagonJSON");
+    const img = new Image();
+    img.onload = () => {
+      state.img = img;
+      const maxDim = 960;
+      const ratio = Math.min(1, maxDim / Math.max(img.width, img.height));
+      state.workW = Math.round(img.width * ratio);
+      state.workH = Math.round(img.height * ratio);
+
+      const off = document.createElement("canvas");
+      off.width = state.workW; off.height = state.workH;
+      const octx = off.getContext("2d");
+      octx.drawImage(img, 0, 0, state.workW, state.workH);
+      state.workData = octx.getImageData(0, 0, state.workW, state.workH);
+
+      els.dropHint.style.display = "none";
+      const det = buildMapsAndDetectFrame(state.workData);
+      state.autoFrame = { cx: det.cx, cy: det.cy, scale: det.scale };
+      state.frame = { ...state.autoFrame };
+      state.centerColor = det.centerColor;
+      state.maps = det;
+
+      els.slCx.value = 0; els.vCx.textContent = "0.0";
+      els.slCy.value = 0; els.vCy.textContent = "0.0";
+      els.slSc.value = 0; els.vSc.textContent = "0.00";
+      els.btnScan.disabled = false;
+      els.btnResetFrame.disabled = false;
+      els.mCenter.textContent = state.centerColor;
+
+      if (embedded) {
+        try {
+          const parsed = JSON.parse(embedded);
+          state.centerColor = parsed.centerColor || "white";
+          state.solution = (parsed.pieces || []).filter(p => p.id !== 0);
+          els.mPieces.textContent = (1 + state.solution.length * 8) + " / 561";
+          els.mAcc.textContent = "Embedded";
+          els.mCenter.textContent = state.centerColor;
+          els.mNodes.textContent = "0 (Smart PNG)";
+          els.btnExportJson.disabled = false;
+          els.btnExportSmartPng.disabled = false;
+          setStatus("Loaded embedded JSON directly from Smart PNG — ready to export.", "ok");
+          drawView();
+          return;
+        } catch (err) { /* fall through to normal scan */ }
+      }
+
+      drawView();
+      startScan();
+    };
+    img.src = URL.createObjectURL(file);
+  };
+  fr.readAsArrayBuffer(file);
+}
+
+function stopWorker() {
+  if (state.worker) {
+    state.worker.terminate();
+    state.worker = null;
+  }
+  els.btnStop.disabled = true;
+}
+
+function startScan() {
+  if (!state.maps) return;
+  stopWorker();
+  state.solution = null;
+  els.btnExportJson.disabled = true;
+  els.btnExportSmartPng.disabled = true;
+  els.btnStop.disabled = false;
+  els.mPieces.textContent = "Scanning...";
+  els.mAcc.textContent = "—";
+  els.mNodes.textContent = "0";
+  setStatus("Running Vision-Guided Exact Lattice Search...");
+
+  const blob = new Blob([document.getElementById("workerCode").textContent], { type: "application/javascript" });
+  const worker = new Worker(URL.createObjectURL(blob));
+  state.worker = worker;
+
+  worker.onmessage = e => {
+    const d = e.data;
+    if (d.type === "progress") {
+      els.mPieces.textContent = (1 + d.depth * 8) + " / 561";
+      els.mNodes.textContent = String(d.nodes);
+      if (d.note) setStatus(d.note);
+    } else if (d.type === "done") {
+      state.worker = null;
+      els.btnStop.disabled = true;
+      if (d.sol) {
+        state.solution = d.sol;
+        const avgAcc = d.sol.reduce((s, p) => s + p.cacc, 0) / d.sol.length;
+        els.mPieces.textContent = "561 / 561";
+        els.mAcc.textContent = (avgAcc * 100).toFixed(1) + "%";
+        els.mNodes.textContent = String(d.nodes);
+        els.btnExportJson.disabled = false;
+        els.btnExportSmartPng.disabled = false;
+        setStatus("Exact 561/561 reconstruction complete! Adjust Overlay opacity to verify against your screenshot.", "ok");
+      } else {
+        state.solution = d.partial || null;
+        els.mPieces.textContent = state.solution ? (1 + state.solution.length * 8) + " / 561" : "0 / 561";
+        els.mNodes.textContent = String(d.nodes);
+        setStatus("Could not finish all 561 pieces. Nudge Center X/Y/Scale to line up the green wireframe with the board edges, then click Scan & Reconstruct again.", "err");
+      }
+      drawView();
+    }
+  };
+
+  worker.postMessage({
+    cMap: state.maps.cMap,
+    seamEdge: state.maps.seamEdge,
+    W: state.workW,
+    H: state.workH,
+    cx: state.frame.cx,
+    cy: state.frame.cy,
+    scale: state.frame.scale
+  });
+}
+
+// UI Events
+els.fileInput.addEventListener("change", e => loadFile(e.target.files[0]));
+els.btnScan.addEventListener("click", startScan);
+els.btnStop.addEventListener("click", () => { stopWorker(); setStatus("Scan stopped."); });
+
+["dragenter", "dragover"].forEach(ev => els.stage.addEventListener(ev, e => { e.preventDefault(); els.stage.classList.add("dragover"); }));
+["dragleave", "drop"].forEach(ev => els.stage.addEventListener(ev, e => { e.preventDefault(); els.stage.classList.remove("dragover"); }));
+els.stage.addEventListener("drop", e => { if (e.dataTransfer.files[0]) loadFile(e.dataTransfer.files[0]); });
+
+els.slOpacity.addEventListener("input", () => { els.vOpacity.textContent = els.slOpacity.value + "%"; drawView(); });
+els.chkFrame.addEventListener("change", drawView);
+
+function updateFrameSliders() {
+  const dx = +els.slCx.value, dy = +els.slCy.value, ds = +els.slSc.value;
+  els.vCx.textContent = dx.toFixed(1);
+  els.vCy.textContent = dy.toFixed(1);
+  els.vSc.textContent = ds.toFixed(2);
+  state.frame = {
+    cx: state.autoFrame.cx + dx,
+    cy: state.autoFrame.cy + dy,
+    scale: state.autoFrame.scale + ds
+  };
+  drawView();
+}
+els.slCx.addEventListener("input", updateFrameSliders);
+els.slCy.addEventListener("input", updateFrameSliders);
+els.slSc.addEventListener("input", updateFrameSliders);
+els.btnResetFrame.addEventListener("click", () => {
+  els.slCx.value = 0; els.slCy.value = 0; els.slSc.value = 0;
+  updateFrameSliders();
+});
+
+els.btnExportJson.addEventListener("click", () => {
+  if (!state.solution) return;
+  const jsonStr = JSON.stringify(buildExportJsonObj(), null, 2);
+  downloadBlob(new Blob([jsonStr], { type: "application/json" }), state.fileName + ".json");
+});
+
+els.btnExportSmartPng.addEventListener("click", () => {
+  if (!state.solution) return;
+  const size = 1400;
+  const c = document.createElement("canvas");
+  c.width = size; c.height = size;
+  const ctx = c.getContext("2d");
+  ctx.fillStyle = "#0d1321";
+  ctx.fillRect(0, 0, size, size);
+  const scale = (size * 0.46) / R13;
+  drawPuzzlePieces(ctx, state.solution, state.centerColor, size / 2, size / 2, scale, 1.8);
+
+  const jsonStr = JSON.stringify(buildExportJsonObj());
+  c.toBlob(async blob => {
+    const pngBytes = new Uint8Array(await blob.arrayBuffer());
+    const smartBytes = injectPngTextChunk(pngBytes, "MegaOctagonJSON", jsonStr);
+    downloadBlob(new Blob([smartBytes], { type: "image/png" }), state.fileName + "_smart.png");
+  }, "image/png");
+});
+</script>
+</body>
+</html>
