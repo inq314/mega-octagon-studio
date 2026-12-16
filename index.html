@@ -153,6 +153,13 @@
   }
   .btn.complete-btn:hover { filter: brightness(1.08); }
 
+  .btn.good {
+    background: linear-gradient(135deg, #15803d, #059669);
+    border-color: #34d399;
+    color: #fff;
+  }
+  .btn.good:hover { filter: brightness(1.08); }
+
   .btn.active {
     background: #1d4ed8;
     border-color: #60a5fa;
@@ -200,6 +207,9 @@
     background: radial-gradient(circle at 50% 50%, #131c31 0%, #090e1a 100%);
     overflow: hidden;
     touch-action: none;
+  }
+  .board-stage.dragover {
+    box-shadow: inset 0 0 0 3px var(--accent);
   }
 
   canvas#board {
@@ -641,7 +651,8 @@
 
       <button id="btnGuides" class="btn active" title="Cycle guidelines: All → Octagons → Slices → Off">📐 Guides: All</button>
       <button id="btnFit" class="btn" title="Reset camera view">🔍 Fit</button>
-      <button id="btnLoad" class="btn" title="Import v4 JSON">📂 Load</button>
+      <button id="btnLoad" class="btn" title="Import v4 JSON or Smart PNG">📂 Load</button>
+      <button id="btnExportPng" class="btn good" title="Export Smart PNG (Mac Finder preview + embedded JSON)">🖼 Smart PNG</button>
       <button id="btnExport" class="btn" title="Export v4 JSON">💾 Export</button>
       <button id="btnClear" class="btn danger" title="Clear board">🧹 Clear</button>
     </div>
@@ -650,7 +661,7 @@
   <main id="workspace" class="workspace">
     <section class="board-stage" id="boardStage">
       <canvas id="board"></canvas>
-      <div class="canvas-hint">Select a piece in tray &amp; tap board · Drag to move · Q/R rotate · F flip · Scroll/pinch to zoom</div>
+      <div class="canvas-hint">Select a piece in tray &amp; tap board · Drag to move · Q/R rotate · F flip · Drop Smart PNG or JSON to load</div>
     </section>
 
     <aside class="tray-panel">
@@ -672,13 +683,13 @@
   </main>
 </div>
 
-<!-- Load JSON Modal -->
+<!-- Load JSON / Smart PNG Modal -->
 <div id="loadModal" class="modal-backdrop">
   <div class="modal">
-    <h3>Load Solution JSON</h3>
-    <p>Drop a v4 <code>.json</code> file or paste JSON below. Supports full or partial boards.</p>
-    <div id="dropzone" class="dropzone">Click to choose a JSON file or drop it here</div>
-    <input id="fileInput" type="file" accept=".json,application/json" style="display:none" />
+    <h3>Load Solution (JSON or Smart PNG)</h3>
+    <p>Drop a v4 <code>.json</code> file or a Smart <code>.png</code> with embedded JSON below, or paste JSON text directly.</p>
+    <div id="dropzone" class="dropzone">Click to choose a JSON / Smart PNG file or drop it here</div>
+    <input id="fileInput" type="file" accept=".json,.png,application/json,image/png" style="display:none" />
     <textarea id="jsonPaste" placeholder='{"version":4,"centerColor":"white","pieces":[...]}'></textarea>
     <div class="modal-actions">
       <button id="btnLoadCancel" class="btn">Cancel</button>
@@ -2152,6 +2163,7 @@ const btnDelete = document.getElementById("btnDelete");
 const btnGuides = document.getElementById("btnGuides");
 const btnFit = document.getElementById("btnFit");
 const btnLoad = document.getElementById("btnLoad");
+const btnExportPng = document.getElementById("btnExportPng");
 const btnExport = document.getElementById("btnExport");
 const btnClear = document.getElementById("btnClear");
 const btnTallTray = document.getElementById("btnTallTray");
@@ -2520,11 +2532,12 @@ function requestRender() {
   }
 }
 
-function tracePoly(verts) {
-  ctx.beginPath();
-  ctx.moveTo(verts[0][0], verts[0][1]);
-  for (let i = 1; i < verts.length; i++) ctx.lineTo(verts[i][0], verts[i][1]);
-  ctx.closePath();
+function tracePoly(verts, targetCtx) {
+  const c = targetCtx || ctx;
+  c.beginPath();
+  c.moveTo(verts[0][0], verts[0][1]);
+  for (let i = 1; i < verts.length; i++) c.lineTo(verts[i][0], verts[i][1]);
+  c.closePath();
 }
 
 function drawBoard() {
@@ -2757,40 +2770,14 @@ canvas.addEventListener("pointerdown", (e) => {
 
   const [wx, wy] = screenToWorld(sx, sy);
 
-  if (state.trayPieceId !== null && remainingQty(state.trayPieceId) > 0 && e.button === 0) {
-    stopAnimation();
-    pushUndo();
-    const snap = snapCandidate(state.trayPieceId, wx, wy, state.ghostRot, state.ghostFlipped, null);
-    const np = {
-      uid: state.nextUid++,
-      id: state.trayPieceId,
-      x: snap.x,
-      y: snap.y,
-      rot: state.ghostRot,
-      flipped: state.ghostFlipped
-    };
-    state.pieces.push(np);
-    state.selectedUid = np.uid;
-    // Automatically disarm the piece from the tray upon placement
-    state.trayPieceId = null;
-    dragState = {
-      type: "piece",
-      piece: np,
-      offsetX: wx - np.x,
-      offsetY: wy - np.y,
-      moved: false,
-      pushedUndo: true
-    };
-    renderTray();
-    updateStatus();
-    updateControls();
-    requestRender();
-    return;
-  }
-
+  // 1. Always check if the tap hit an existing piece on the board FIRST
   const hit = e.button === 0 ? hitTestPiece(wx, wy) : null;
   if (hit) {
     stopAnimation();
+    if (state.trayPieceId !== null) {
+      state.trayPieceId = null;
+      renderTray();
+    }
     const p = hit.piece;
     if (hit.copyK !== 0) {
       const [rx, ry] = rotPt45(p.x, p.y, hit.copyK);
@@ -2807,18 +2794,51 @@ canvas.addEventListener("pointerdown", (e) => {
     };
     updateControls();
     requestRender();
-  } else {
-    state.selectedUid = null;
-    dragState = {
-      type: "pan",
-      startSx: sx,
-      startSy: sy,
-      startCamX: state.cam.x,
-      startCamY: state.cam.y
+    return;
+  }
+
+  // 2. Otherwise, if a tray piece is armed, place one copy on empty space and disarm
+  if (state.trayPieceId !== null && remainingQty(state.trayPieceId) > 0 && e.button === 0) {
+    stopAnimation();
+    pushUndo();
+    const snap = snapCandidate(state.trayPieceId, wx, wy, state.ghostRot, state.ghostFlipped, null);
+    const np = {
+      uid: state.nextUid++,
+      id: state.trayPieceId,
+      x: snap.x,
+      y: snap.y,
+      rot: state.ghostRot,
+      flipped: state.ghostFlipped
     };
+    state.pieces.push(np);
+    state.selectedUid = np.uid;
+    state.trayPieceId = null;
+    dragState = {
+      type: "piece",
+      piece: np,
+      offsetX: wx - np.x,
+      offsetY: wy - np.y,
+      moved: false,
+      pushedUndo: true
+    };
+    renderTray();
+    updateStatus();
     updateControls();
     requestRender();
+    return;
   }
+
+  // 3. Empty board tap with no tray piece armed -> deselect & pan
+  state.selectedUid = null;
+  dragState = {
+    type: "pan",
+    startSx: sx,
+    startSy: sy,
+    startCamX: state.cam.x,
+    startCamY: state.cam.y
+  };
+  updateControls();
+  requestRender();
 });
 
 canvas.addEventListener("pointermove", (e) => {
@@ -3009,8 +3029,90 @@ function launchWorker(payload, startLabel) {
 }
 
 /* ============================================================================
- * 10. Button Wiring, Keyboard Shortcuts & JSON Import/Export
+ * 10. Smart PNG Metadata Codec, Button Wiring, Shortcuts & Import/Export
  * ========================================================================== */
+const PNG_CRC_TABLE = new Uint32Array(256);
+for (let n = 0; n < 256; n++) {
+  let c = n;
+  for (let k = 0; k < 8; k++) c = (c & 1) ? (0xedb88320 ^ (c >>> 1)) : (c >>> 1);
+  PNG_CRC_TABLE[n] = c >>> 0;
+}
+function pngCrc32(bytes) {
+  let c = 0xffffffff;
+  for (let i = 0; i < bytes.length; i++) c = PNG_CRC_TABLE[(c ^ bytes[i]) & 0xff] ^ (c >>> 8);
+  return (c ^ 0xffffffff) >>> 0;
+}
+
+function injectPngTextChunk(pngBytes, keyword, text) {
+  const enc = new TextEncoder();
+  const keyB = enc.encode(keyword), txtB = enc.encode(text);
+  const dataLen = keyB.length + 1 + txtB.length;
+  const chunk = new Uint8Array(12 + dataLen);
+  const dv = new DataView(chunk.buffer);
+  dv.setUint32(0, dataLen);
+  chunk[4] = 0x74; chunk[5] = 0x45; chunk[6] = 0x58; chunk[7] = 0x74; // "tEXt"
+  chunk.set(keyB, 8);
+  chunk[8 + keyB.length] = 0;
+  chunk.set(txtB, 9 + keyB.length);
+  dv.setUint32(8 + dataLen, pngCrc32(chunk.subarray(4, 8 + dataLen)));
+  const iendPos = pngBytes.length - 12;
+  const out = new Uint8Array(pngBytes.length + chunk.length);
+  out.set(pngBytes.subarray(0, iendPos), 0);
+  out.set(chunk, iendPos);
+  out.set(pngBytes.subarray(iendPos), iendPos + chunk.length);
+  return out;
+}
+
+function extractPngTextChunk(buf, keyword) {
+  const b = new Uint8Array(buf);
+  if (b.length < 24 || b[0] !== 0x89 || b[1] !== 0x50 || b[2] !== 0x4e || b[3] !== 0x47) return null;
+  const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
+  const dec = new TextDecoder();
+  for (let off = 8; off + 12 <= b.length; ) {
+    const len = dv.getUint32(off);
+    const type = dec.decode(b.subarray(off + 4, off + 8));
+    if (type === "tEXt" && off + 8 + len <= b.length) {
+      const payload = b.subarray(off + 8, off + 8 + len);
+      const nul = payload.indexOf(0);
+      if (nul > 0 && dec.decode(payload.subarray(0, nul)) === keyword) {
+        return dec.decode(payload.subarray(nul + 1));
+      }
+    }
+    off += 12 + len;
+  }
+  return null;
+}
+
+function buildExportPayload() {
+  const sorted = state.pieces.slice().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+  return {
+    version: 4,
+    centerColor: state.centerColor,
+    customPalette: snapshotPalette(),
+    totalBoardPieces: 1 + sorted.length * 8,
+    pieces: [{ id: 0, x: 0, y: 0, rot: 0, flipped: false }].concat(
+      sorted.map(p => ({
+        id: p.id,
+        x: +p.x.toFixed(6),
+        y: +p.y.toFixed(6),
+        rot: ((p.rot | 0) % 8 + 8) % 8,
+        flipped: !!p.flipped
+      }))
+    )
+  };
+}
+
+async function readPuzzleFileToText(file) {
+  const buf = await file.arrayBuffer();
+  const isPng = file.type === "image/png" || /\.png$/i.test(file.name);
+  if (isPng) {
+    const embedded = extractPngTextChunk(buf, "MegaOctagonJSON");
+    if (!embedded) throw new Error("No embedded MegaOctagonJSON found in that PNG.");
+    return embedded;
+  }
+  return new TextDecoder().decode(buf);
+}
+
 btnGenerate.addEventListener("click", () => {
   launchWorker(
     { cmd: "generate", style: styleSelect.value, seed: (Date.now() ^ (Math.random() * 0x7fffffff)) >>> 0 },
@@ -3067,28 +3169,76 @@ btnTallTray.addEventListener("click", () => {
 });
 
 btnExport.addEventListener("click", () => {
-  const sorted = state.pieces.slice().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
-  const payload = {
-    version: 4,
-    centerColor: state.centerColor,
-    customPalette: snapshotPalette(),
-    totalBoardPieces: 1 + sorted.length * 8,
-    pieces: [{ id: 0, x: 0, y: 0, rot: 0, flipped: false }].concat(
-      sorted.map(p => ({
-        id: p.id,
-        x: +p.x.toFixed(6),
-        y: +p.y.toFixed(6),
-        rot: ((p.rot | 0) % 8 + 8) % 8,
-        flipped: !!p.flipped
-      }))
-    )
-  };
+  const payload = buildExportPayload();
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
   const a = document.createElement("a");
   a.href = URL.createObjectURL(blob);
   a.download = "mega_octagon_layout.json";
   a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+});
+
+btnExportPng.addEventListener("click", () => {
+  const size = 1400;
+  const off = document.createElement("canvas");
+  off.width = size;
+  off.height = size;
+  const g = off.getContext("2d");
+
+  g.fillStyle = "#0b1120";
+  g.fillRect(0, 0, size, size);
+
+  const sc = (size * 0.46) / (13 * (0.5 + S));
+  const px = 1 / sc;
+  g.save();
+  g.translate(size * 0.5, size * 0.5);
+  g.scale(sc, sc);
+
+  const oct13 = getRegOctVerts(13);
+  tracePoly(oct13, g);
+  g.fillStyle = "#0e172a";
+  g.fill();
+
+  const cPal = PALETTE[state.centerColor] || PALETTE.white;
+  tracePoly(getRegOctVerts(1), g);
+  g.fillStyle = cPal.fill;
+  g.fill();
+  g.lineWidth = 1.8 * px;
+  g.strokeStyle = cPal.stroke;
+  g.lineJoin = "round";
+  g.stroke();
+
+  for (const p of state.pieces) {
+    const def = PIECE_BY_ID[p.id];
+    const pal = PALETTE[def.color];
+    const baseVerts = getWorldVerts(p.id, p.x, p.y, p.rot, p.flipped);
+    for (let k = 0; k < 8; k++) {
+      tracePoly(baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k)), g);
+      g.fillStyle = pal.fill;
+      g.fill();
+      g.lineWidth = 1.6 * px;
+      g.strokeStyle = pal.stroke;
+      g.lineJoin = "round";
+      g.stroke();
+    }
+  }
+
+  tracePoly(oct13, g);
+  g.lineWidth = 2.6 * px;
+  g.strokeStyle = "#64748b";
+  g.stroke();
+  g.restore();
+
+  const jsonStr = JSON.stringify(buildExportPayload());
+  off.toBlob(async (blob) => {
+    const pngBytes = new Uint8Array(await blob.arrayBuffer());
+    const smartBytes = injectPngTextChunk(pngBytes, "MegaOctagonJSON", jsonStr);
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([smartBytes], { type: "image/png" }));
+    a.download = "mega_octagon_smart.png";
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  }, "image/png");
 });
 
 const loadModal = document.getElementById("loadModal");
@@ -3104,16 +3254,47 @@ document.getElementById("btnLoadCancel").addEventListener("click", () => loadMod
 dropzone.addEventListener("click", () => fileInput.click());
 dropzone.addEventListener("dragover", (e) => { e.preventDefault(); dropzone.style.borderColor = "#38bdf8"; });
 dropzone.addEventListener("dragleave", () => { dropzone.style.borderColor = ""; });
-dropzone.addEventListener("drop", (e) => {
+dropzone.addEventListener("drop", async (e) => {
   e.preventDefault();
   dropzone.style.borderColor = "";
   const f = e.dataTransfer.files[0];
-  if (f) f.text().then(txt => { jsonPaste.value = txt; });
+  if (f) {
+    try { jsonPaste.value = await readPuzzleFileToText(f); }
+    catch (err) { alert(err.message); }
+  }
 });
-fileInput.addEventListener("change", () => {
+fileInput.addEventListener("change", async () => {
   const f = fileInput.files[0];
-  if (f) f.text().then(txt => { jsonPaste.value = txt; });
+  if (f) {
+    try { jsonPaste.value = await readPuzzleFileToText(f); }
+    catch (err) { alert(err.message); }
+  }
   fileInput.value = "";
+});
+
+// Also allow dragging a Smart PNG or JSON straight onto the board canvas
+["dragenter", "dragover"].forEach(ev => boardStage.addEventListener(ev, (e) => {
+  e.preventDefault();
+  boardStage.classList.add("dragover");
+}));
+["dragleave", "drop"].forEach(ev => boardStage.addEventListener(ev, (e) => {
+  e.preventDefault();
+  boardStage.classList.remove("dragover");
+}));
+boardStage.addEventListener("drop", async (e) => {
+  const f = e.dataTransfer.files[0];
+  if (!f || state.solving) return;
+  try {
+    const rawText = await readPuzzleFileToText(f);
+    const { centerColor, customPalette, pieces } = parseImportedJSON(rawText);
+    if (customPalette) restorePaletteSnapshot(customPalette);
+    state.centerColor = centerColor;
+    renderSwatches();
+    renderTray();
+    applySolvedPieces(pieces, pieces.length === 70 ? "Loaded 561 / 561 pcs" : `Loaded ${1 + pieces.length * 8} / 561 pcs`);
+  } catch (err) {
+    alert(err.message);
+  }
 });
 
 function parseImportedJSON(rawText) {
