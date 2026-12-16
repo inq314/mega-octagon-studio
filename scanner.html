@@ -557,24 +557,33 @@ function distToPolyEdges(px, py, fpts) {
 
 function sampleInteriorPoints(fpts) {
   const bb = bboxOf(fpts);
-  const pts = [];
-  const minDist = 0.14, step = 0.18;
-  for (let x = bb[0] + minDist; x <= bb[2] - minDist; x += step) {
-    for (let y = bb[1] + minDist; y <= bb[3] - minDist; y += step) {
-      if (ptInPolyStrict(x, y, fpts) && distToPolyEdges(x, y, fpts) >= minDist) pts.push([x, y]);
+  const all = [];
+  const step = 0.14;
+  for (let x = bb[0] + 0.10; x <= bb[2] - 0.10; x += step) {
+    for (let y = bb[1] + 0.10; y <= bb[3] - 0.10; y += step) {
+      if (ptInPolyStrict(x, y, fpts)) {
+        const d = distToPolyEdges(x, y, fpts);
+        if (d >= 0.12) all.push([x, y, d]);
+      }
     }
   }
-  if (!pts.length) {
+  if (!all.length) {
     let cx = 0, cy = 0;
     for (const p of fpts) { cx += p[0]; cy += p[1]; }
-    pts.push([cx / fpts.length, cy / fpts.length]);
+    all.push([cx / fpts.length, cy / fpts.length, 0.12]);
   }
-  if (pts.length > 18) {
-    const out = [], sk = pts.length / 18;
-    for (let i = 0; i < 18; i++) out.push(pts[Math.floor(i * sk)]);
+  // Sort deepest-first so thick outlines near the perimeter never pollute color reads
+  all.sort((a, b) => b[2] - a[2]);
+  const maxD = all[0][2];
+  const thresh = Math.min(0.24, maxD * 0.65);
+  let deep = all.filter(p => p[2] >= thresh);
+  if (deep.length < 3) deep = all.slice(0, Math.min(4, all.length));
+  if (deep.length > 16) {
+    const out = [], sk = deep.length / 16;
+    for (let i = 0; i < 16; i++) out.push(deep[Math.floor(i * sk)]);
     return out;
   }
-  return pts;
+  return deep;
 }
 
 function buildAllOrients() {
@@ -636,29 +645,33 @@ self.onmessage = function(e) {
 
   function scorePlacement(pid, ax, ay, intPts, edgePts, minAcc) {
     const targetC = COLOR_IDX[pid];
-    let matchCnt = 0, nonSeamCnt = 0, intSeamSum = 0, totInt = 0;
+    let matchCnt = 0, nonSeamCnt = 0;
+    let deepSeamSum = 0, deepTot = 0;
+
     for (let i = 0; i < intPts.length; i++) {
-      const wx = ax + intPts[i][0], wy = ay + intPts[i][1];
+      const lx = intPts[i][0], ly = intPts[i][1], depth = intPts[i][2];
+      const wx = ax + lx, wy = ay + ly;
+      const isDeep = depth >= 0.26; // only check internal seams far from own thick border
       for (let k = 0; k < 8; k++) {
         const rx = wx * COS45[k] - wy * SIN45[k];
         const ry = wx * SIN45[k] + wy * COS45[k];
         const px = Math.round(cx + rx * scale);
         const py = Math.round(cy + ry * scale);
         if (px >= 0 && px < W && py >= 0 && py < H) {
-          totInt++;
           const c = cMap[py * W + px];
           if (c >= 0) {
             nonSeamCnt++;
             if (c === targetC) matchCnt++;
-          } else {
-            intSeamSum++;
+          } else if (isDeep) {
+            deepSeamSum++;
           }
+          if (isDeep) deepTot++;
         }
       }
     }
-    if (totInt === 0) return [-999, 0, 1];
-    const colorAcc = matchCnt / Math.max(1, nonSeamCnt);
-    const intSeamFrac = intSeamSum / totInt;
+    if (nonSeamCnt === 0) return [-999, 0, 1];
+    const colorAcc = matchCnt / nonSeamCnt;
+    const intSeamFrac = deepTot > 0 ? (deepSeamSum / deepTot) : 0;
     if (colorAcc < minAcc) return [-100 + colorAcc, colorAcc, intSeamFrac];
 
     let esum = 0, ecnt = 0;
@@ -676,7 +689,7 @@ self.onmessage = function(e) {
       }
     }
     const edgeScore = esum / Math.max(1, ecnt);
-    const score = 4.0 * colorAcc - 3.5 * intSeamFrac + 1.2 * edgeScore;
+    const score = 4.5 * colorAcc - 2.8 * intSeamFrac + 1.1 * edgeScore;
     return [score, colorAcc, intSeamFrac];
   }
 
@@ -689,6 +702,7 @@ self.onmessage = function(e) {
     const initQty = {};
     for (const [pid, , q] of PIECES_DEF) initQty[pid] = q;
 
+    const deadStates = new Set();
     let nodes = 0, bestDepth = 0, bestPartial = [];
 
     function bt(edges, placedF, qty, sol) {
@@ -701,13 +715,17 @@ self.onmessage = function(e) {
       if (!edges.length) return sol;
       if (nodes > maxNodes) return null;
 
+      // Memoize dead boundary states so thick-border ambiguities don't loop
+      const stateKey = sol.length + ":" + edges.length + ":" + edges.slice(0, 10).map(ed => ptKey(ed[0])).sort().join("|");
+      if (deadStates.has(stateKey)) return null;
+
       const loops = chainLoops(edges);
       let remArea = 0;
       const posLoops = [];
       for (const l of loops) {
         remArea += l.sa;
         if (l.sa > 0) {
-          if (l.sa < 0.65) return null;
+          if (l.sa < 0.65) { deadStates.add(stateKey); return null; }
           posLoops.push(l);
         }
       }
@@ -718,7 +736,7 @@ self.onmessage = function(e) {
       if (smallPos.length) {
         smallPos.sort((a, b) => a.sa - b.sa);
         const comp = smallPos[0];
-        if (!comp.corners.length) return null;
+        if (!comp.corners.length) { deadStates.add(stateKey); return null; }
         comp.corners.sort((a, b) => a[0] - b[0]);
         target = comp.corners[0];
       } else {
@@ -736,7 +754,7 @@ self.onmessage = function(e) {
           }
         }
       }
-      if (!target) return null;
+      if (!target) { deadStates.add(stateKey); return null; }
       const [tAng, tv, tDout, tDin] = target;
 
       const cands = [];
@@ -781,7 +799,7 @@ self.onmessage = function(e) {
       }
 
       cands.sort((a, b) => b.score - a.score);
-      const limit = Math.min(6, cands.length);
+      const limit = Math.min(5, cands.length);
       for (let i = 0; i < limit; i++) {
         const c = cands[i];
         const chains = [edges];
@@ -814,6 +832,7 @@ self.onmessage = function(e) {
         if (res) return res;
         qty[c.pid]++;
       }
+      deadStates.add(stateKey);
       return null;
     }
 
@@ -821,10 +840,10 @@ self.onmessage = function(e) {
     return { sol, bestPartial, nodes };
   }
 
-  let out = runSearch(0.65, 2500);
+  let out = runSearch(0.65, 3000);
   if (!out.sol) {
     self.postMessage({ type: "progress", depth: out.bestPartial.length, nodes: out.nodes, note: "Retrying with relaxed color threshold..." });
-    out = runSearch(0.45, 6000);
+    out = runSearch(0.42, 8000);
   }
   self.postMessage({ type: "done", sol: out.sol, partial: out.bestPartial, nodes: out.nodes });
 };
@@ -881,17 +900,6 @@ function baseVertsCentered(pid) {
 const BASE_VERTS = {};
 Object.keys(PIECE_SEQS).forEach(k => BASE_VERTS[k] = baseVertsCentered(+k));
 
-function polyForPiece(p) {
-  const pts = BASE_VERTS[p.id];
-  const ang = p.rot * Math.PI / 4;
-  const ca = Math.cos(ang), sa = Math.sin(ang);
-  return pts.map(([px, py]) => {
-    const fx = p.flipped ? -px : px;
-    return [fx * ca - py * sa + p.x, fx * sa + py * sa * 0 + (fx * sa + py * ca) + p.y];
-  });
-}
-
-// Clean exact transform without redundancy
 function getPiecePoly(p) {
   const pts = BASE_VERTS[p.id];
   const ang = p.rot * Math.PI / 4;
@@ -995,7 +1003,7 @@ function buildMapsAndDetectFrame(imgData) {
     }
   }
 
-  // 3. Find largest connected component on 4x downsampled grid (fast, includes black holes via 3x3 close)
+  // 3. Find largest connected component on 4x downsampled grid
   const ds = 4, dW = Math.ceil(W / ds), dH = Math.ceil(H / ds);
   const grid = new Uint8Array(dW * dH);
   for (let y = 0; y < H; y++) {
@@ -1003,7 +1011,6 @@ function buildMapsAndDetectFrame(imgData) {
       if (thick[y * W + x]) grid[(y >> 2) * dW + (x >> 2)] = 1;
     }
   }
-  // Dilate 2x then erode 2x on downsampled grid to close black pieces cleanly
   function morph(src, rad, isDilate) {
     const dst = new Uint8Array(dW * dH);
     for (let y = 0; y < dH; y++) {
@@ -1026,7 +1033,6 @@ function buildMapsAndDetectFrame(imgData) {
   }
   const closed = morph(morph(grid, 3, true), 3, false);
 
-  // BFS largest component
   const vis = new Uint8Array(dW * dH);
   let bestComp = [];
   for (let i = 0; i < dW * dH; i++) {
@@ -1053,7 +1059,6 @@ function buildMapsAndDetectFrame(imgData) {
     if (y < by0) by0 = y; if (y > by1) by1 = y;
   }
 
-  // Refine flat edges on full-res `thick` constrained to `compMask`
   const cx0 = (bx0 + bx1) * 2, cy0 = (by0 + by1) * 2;
   const bw = (bx1 - bx0) * ds, bh = (by1 - by0) * ds;
   const size0 = Math.abs(bw - bh) > 12 ? Math.min(bw, bh) : 0.5 * (bw + bh);
@@ -1100,7 +1105,6 @@ function buildMapsAndDetectFrame(imgData) {
     seamRaw[p] = isSeam ? 0.85 : 0;
   }
 
-  // Sobel gradient added into seamRaw
   for (let y = 1; y < H - 1; y++) {
     for (let x = 1; x < W - 1; x++) {
       const p = y * W + x;
@@ -1111,7 +1115,6 @@ function buildMapsAndDetectFrame(imgData) {
     }
   }
 
-  // Fast separable 5-tap box blur for seamEdge
   const tmp = new Float32Array(W * H);
   const seamEdge = new Float32Array(W * H);
   for (let y = 0; y < H; y++) {
@@ -1210,7 +1213,6 @@ function drawView() {
 
   const { cx, cy, scale } = state.frame;
 
-  // Draw reconstructed overlay if present
   const opacity = (+els.slOpacity.value) / 100;
   if (state.solution && opacity > 0.01) {
     ctx.save();
@@ -1219,7 +1221,6 @@ function drawView() {
     ctx.restore();
   }
 
-  // Draw detected alignment wireframe
   if (els.chkFrame.checked) {
     ctx.save();
     ctx.strokeStyle = "#34d399";
@@ -1253,9 +1254,7 @@ function drawPuzzlePieces(ctx, slicePieces, centerColor, cx, cy, scale, strokeW)
     ctx.lineJoin = "round";
     ctx.stroke();
   }
-  // Center #0
   drawPoly(BASE_VERTS[0], COLOR_HEX[centerColor] || COLOR_HEX.white, centerColor === "black");
-  // 8 rotated copies of each slice piece
   for (const p of slicePieces) {
     const poly = getPiecePoly(p);
     const colName = PIECE_COLOR[p.id];
@@ -1275,7 +1274,6 @@ function buildExportJsonObj() {
   for (const p of state.solution) {
     let x = p.x, y = p.y, rot = p.rot, flipped = p.flipped;
     if (flipY) {
-      // Vertical mirror (y -> -y) is equivalent to: flip_x, rotate by (4 - rot) mod 8, negate y
       y = -y;
       flipped = !flipped;
       rot = (4 - rot) & 7;
@@ -1296,7 +1294,6 @@ function buildExportJsonObj() {
   };
 }
 
-// CRC-32 table for PNG chunks
 const CRC_TABLE = new Uint32Array(256);
 for (let n = 0; n < 256; n++) {
   let c = n;
@@ -1323,7 +1320,6 @@ function injectPngTextChunk(pngBytes, keyword, text) {
   chunk.set(txtB, 9 + keyB.length);
   dv.setUint32(8 + dataLen, crc32(chunk.subarray(4, 8 + dataLen)));
 
-  // Insert right before IEND (last 12 bytes of a valid PNG)
   const iendPos = pngBytes.length - 12;
   const out = new Uint8Array(pngBytes.length + chunk.length);
   out.set(pngBytes.subarray(0, iendPos), 0);
@@ -1369,7 +1365,6 @@ function loadFile(file) {
   els.btnExportJson.disabled = true;
   els.btnExportSmartPng.disabled = true;
 
-  // First check if this is already a Smart PNG with embedded JSON!
   const fr = new FileReader();
   fr.onload = () => {
     const bytes = new Uint8Array(fr.result);
