@@ -1,3 +1,4 @@
+Here is the complete updated scanner.html with uniform whole-shape sampling, strict wrong-color overlap rejection, exact stateKey memoization, and the 3-tier fallback search baked in:
 <!DOCTYPE html>
 <html lang="en">
 <head>
@@ -557,33 +558,28 @@ function distToPolyEdges(px, py, fpts) {
 
 function sampleInteriorPoints(fpts) {
   const bb = bboxOf(fpts);
-  const all = [];
-  const step = 0.14;
-  for (let x = bb[0] + 0.10; x <= bb[2] - 0.10; x += step) {
-    for (let y = bb[1] + 0.10; y <= bb[3] - 0.10; y += step) {
+  const pts = [];
+  const step = 0.16;
+  for (let x = bb[0] + 0.12; x <= bb[2] - 0.12; x += step) {
+    for (let y = bb[1] + 0.12; y <= bb[3] - 0.12; y += step) {
       if (ptInPolyStrict(x, y, fpts)) {
         const d = distToPolyEdges(x, y, fpts);
-        if (d >= 0.12) all.push([x, y, d]);
+        if (d >= 0.15) pts.push([x, y, d]);
       }
     }
   }
-  if (!all.length) {
+  if (!pts.length) {
     let cx = 0, cy = 0;
     for (const p of fpts) { cx += p[0]; cy += p[1]; }
-    all.push([cx / fpts.length, cy / fpts.length, 0.12]);
+    pts.push([cx / fpts.length, cy / fpts.length, 0.15]);
   }
-  // Sort deepest-first so thick outlines near the perimeter never pollute color reads
-  all.sort((a, b) => b[2] - a[2]);
-  const maxD = all[0][2];
-  const thresh = Math.min(0.24, maxD * 0.65);
-  let deep = all.filter(p => p[2] >= thresh);
-  if (deep.length < 3) deep = all.slice(0, Math.min(4, all.length));
-  if (deep.length > 16) {
-    const out = [], sk = deep.length / 16;
-    for (let i = 0; i < 16; i++) out.push(deep[Math.floor(i * sk)]);
+  // Keep up to 24 evenly spaced points across the whole shape (body + arms/tips)
+  if (pts.length > 24) {
+    const out = [], sk = pts.length / 24;
+    for (let i = 0; i < 24; i++) out.push(pts[Math.floor(i * sk)]);
     return out;
   }
-  return deep;
+  return pts;
 }
 
 function buildAllOrients() {
@@ -645,13 +641,13 @@ self.onmessage = function(e) {
 
   function scorePlacement(pid, ax, ay, intPts, edgePts, minAcc) {
     const targetC = COLOR_IDX[pid];
-    let matchCnt = 0, nonSeamCnt = 0;
+    let matchCnt = 0, wrongCnt = 0;
     let deepSeamSum = 0, deepTot = 0;
 
     for (let i = 0; i < intPts.length; i++) {
       const lx = intPts[i][0], ly = intPts[i][1], depth = intPts[i][2];
       const wx = ax + lx, wy = ay + ly;
-      const isDeep = depth >= 0.26; // only check internal seams far from own thick border
+      const isDeep = depth >= 0.20;
       for (let k = 0; k < 8; k++) {
         const rx = wx * COS45[k] - wy * SIN45[k];
         const ry = wx * SIN45[k] + wy * COS45[k];
@@ -660,8 +656,8 @@ self.onmessage = function(e) {
         if (px >= 0 && px < W && py >= 0 && py < H) {
           const c = cMap[py * W + px];
           if (c >= 0) {
-            nonSeamCnt++;
             if (c === targetC) matchCnt++;
+            else wrongCnt++;
           } else if (isDeep) {
             deepSeamSum++;
           }
@@ -669,10 +665,16 @@ self.onmessage = function(e) {
         }
       }
     }
+    const nonSeamCnt = matchCnt + wrongCnt;
     if (nonSeamCnt === 0) return [-999, 0, 1];
     const colorAcc = matchCnt / nonSeamCnt;
+    const wrongFrac = wrongCnt / nonSeamCnt;
     const intSeamFrac = deepTot > 0 ? (deepSeamSum / deepTot) : 0;
-    if (colorAcc < minAcc) return [-100 + colorAcc, colorAcc, intSeamFrac];
+
+    // Strict rejection if a piece clips a different color (e.g., blue clipping white #23)
+    if (colorAcc < minAcc || wrongFrac > Math.max(0.08, 1 - minAcc)) {
+      return [-100 + colorAcc, colorAcc, intSeamFrac];
+    }
 
     let esum = 0, ecnt = 0;
     for (let i = 0; i < edgePts.length; i++) {
@@ -689,7 +691,7 @@ self.onmessage = function(e) {
       }
     }
     const edgeScore = esum / Math.max(1, ecnt);
-    const score = 4.5 * colorAcc - 2.8 * intSeamFrac + 1.1 * edgeScore;
+    const score = 5.0 * colorAcc - 6.0 * wrongFrac - 3.2 * intSeamFrac + 1.2 * edgeScore;
     return [score, colorAcc, intSeamFrac];
   }
 
@@ -715,8 +717,9 @@ self.onmessage = function(e) {
       if (!edges.length) return sol;
       if (nodes > maxNodes) return null;
 
-      // Memoize dead boundary states so thick-border ambiguities don't loop
-      const stateKey = sol.length + ":" + edges.length + ":" + edges.slice(0, 10).map(ed => ptKey(ed[0])).sort().join("|");
+      // Exact state key (all boundary edges + remaining inventory)
+      const qtyKey = PIECES_DEF.map(([id]) => qty[id]).join(",");
+      const stateKey = edges.map(ed => ptKey(ed[0]) + ">" + ptKey(ed[1])).sort().join("|") + "#" + qtyKey;
       if (deadStates.has(stateKey)) return null;
 
       const loops = chainLoops(edges);
@@ -799,7 +802,7 @@ self.onmessage = function(e) {
       }
 
       cands.sort((a, b) => b.score - a.score);
-      const limit = Math.min(5, cands.length);
+      const limit = Math.min(minAcc < 0.5 ? 8 : 6, cands.length);
       for (let i = 0; i < limit; i++) {
         const c = cands[i];
         const chains = [edges];
@@ -840,10 +843,14 @@ self.onmessage = function(e) {
     return { sol, bestPartial, nodes };
   }
 
-  let out = runSearch(0.65, 3000);
+  let out = runSearch(0.65, 3500);
   if (!out.sol) {
     self.postMessage({ type: "progress", depth: out.bestPartial.length, nodes: out.nodes, note: "Retrying with relaxed color threshold..." });
-    out = runSearch(0.42, 8000);
+    out = runSearch(0.45, 9000);
+  }
+  if (!out.sol) {
+    self.postMessage({ type: "progress", depth: out.bestPartial.length, nodes: out.nodes, note: "Deep search for thick-border outer ring..." });
+    out = runSearch(0.30, 16000);
   }
   self.postMessage({ type: "done", sol: out.sol, partial: out.bestPartial, nodes: out.nodes });
 };
@@ -919,7 +926,7 @@ const state = {
   autoFrame: { cx: 0, cy: 0, scale: 1 },
   frame: { cx: 0, cy: 0, scale: 1 },
   centerColor: "white",
-  solution: null, // array of 70 slice pieces (excluding #0)
+  solution: null,
   worker: null
 };
 
@@ -973,7 +980,7 @@ function buildMapsAndDetectFrame(imgData) {
   }
   const bg = [medianOf(bgR), medianOf(bgG), medianOf(bgB)];
 
-  // 2. Foreground mask + 1D run-length filter (>=12px both H and V) to erase UI lines
+  // 2. Foreground mask + 1D run-length filter to erase thin UI lines
   const fg = new Uint8Array(W * H);
   for (let i = 0, p = 0; p < W * H; p++, i += 4) {
     const diff = Math.abs(d[i] - bg[0]) + Math.abs(d[i+1] - bg[1]) + Math.abs(d[i+2] - bg[2]);
@@ -1544,3 +1551,4 @@ els.btnExportSmartPng.addEventListener("click", () => {
 </script>
 </body>
 </html>
+
