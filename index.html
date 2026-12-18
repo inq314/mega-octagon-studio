@@ -2436,7 +2436,7 @@ function bindSharedHexPair(colKey, groupEl, pickerEl, inputEl, wrapEl) {
     updatePaletteBadge();
     groupEl.querySelectorAll("polygon").forEach(poly => {
       poly.setAttribute("fill", PALETTE[colKey].fill);
-      poly.setAttribute("stroke", "none");
+      poly.setAttribute("stroke", PALETTE[colKey].stroke);
     });
     renderSwatches();
     requestRender();
@@ -2712,7 +2712,7 @@ function buildPieceSVG(def) {
   const cx = (x0 + x1) * 0.5, cy = (y0 + y1) * 0.5;
   const vb = `${(cx - w * 0.5).toFixed(3)} ${(cy - w * 0.5).toFixed(3)} ${w.toFixed(3)} ${w.toFixed(3)}`;
   const ptsStr = def.verts.map(([x, y]) => `${x.toFixed(3)},${y.toFixed(3)}`).join(" ");
-  return `<svg viewBox="${vb}"><polygon points="${ptsStr}" fill="${pal.fill}" stroke="none"/></svg>`;
+  return `<svg viewBox="${vb}"><polygon points="${ptsStr}" fill="${pal.fill}" stroke="${pal.stroke}" stroke-width="${(w * 0.025).toFixed(3)}" stroke-linejoin="round"/></svg>`;
 }
 
 function renderTray() {
@@ -2892,8 +2892,8 @@ function drawBoard() {
   tracePoly(oct1);
   ctx.fillStyle = cPal.fill;
   ctx.fill();
-  ctx.lineWidth = 0.5 * px;
-  ctx.strokeStyle = cPal.fill;
+  ctx.lineWidth = 0.75 * px;
+  ctx.strokeStyle = cPal.stroke;
   ctx.lineJoin = "round";
   ctx.stroke();
 
@@ -2940,11 +2940,11 @@ function drawBoard() {
       ctx.fillStyle = pal.fill;
       ctx.fill();
       if (isSel) {
-        ctx.lineWidth = (k === 0 ? 2.8 : 1.35) * px;
+        ctx.lineWidth = (k === 0 ? 2.4 : 0.9) * px;
         ctx.strokeStyle = k === 0 ? "#38bdf8" : "rgba(56, 189, 248, 0.65)";
       } else {
-        ctx.lineWidth = 0.5 * px;
-        ctx.strokeStyle = pal.fill;
+        ctx.lineWidth = 0.65 * px;
+        ctx.strokeStyle = pal.stroke;
       }
       ctx.lineJoin = "round";
       ctx.stroke();
@@ -3480,8 +3480,8 @@ btnExportPng.addEventListener("click", () => {
   tracePoly(getRegOctVerts(1), g);
   g.fillStyle = cPal.fill;
   g.fill();
-  g.lineWidth = 0.5 * px;
-  g.strokeStyle = cPal.fill;
+  g.lineWidth = 0.9 * px;
+  g.strokeStyle = cPal.stroke;
   g.lineJoin = "round";
   g.stroke();
 
@@ -3493,8 +3493,8 @@ btnExportPng.addEventListener("click", () => {
       tracePoly(baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k)), g);
       g.fillStyle = pal.fill;
       g.fill();
-      g.lineWidth = 0.5 * px;
-      g.strokeStyle = pal.fill;
+      g.lineWidth = 0.8 * px;
+      g.strokeStyle = pal.stroke;
       g.lineJoin = "round";
       g.stroke();
     }
