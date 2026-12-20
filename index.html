@@ -322,6 +322,37 @@
     text-overflow: ellipsis;
   }
 
+  .palette-select {
+    flex: 1 1 auto;
+    min-width: 0;
+    background: transparent;
+    border: none;
+    color: #f8fafc;
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 700;
+    padding: 2px 16px 2px 0;
+    margin: 0;
+    cursor: pointer;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+    text-overflow: ellipsis;
+    overflow: hidden;
+    white-space: nowrap;
+    background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%), linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+    background-position: calc(100% - 7px) 8px, calc(100% - 2px) 8px;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  .palette-select:hover { color: #38bdf8; }
+  .palette-select:disabled { opacity: 0.5; cursor: not-allowed; }
+  .palette-select option {
+    background: var(--panel);
+    color: var(--text);
+    font-weight: 600;
+  }
+
   .palette-sub {
     font-size: 10.5px;
     font-weight: 600;
@@ -726,7 +757,7 @@
         </div>
         <div class="palette-bar">
           <div class="palette-info">
-            <span id="paletteNameBadge" class="palette-name">Default</span>
+            <select id="paletteSelect" class="palette-select" title="Click to choose any palette in order" aria-label="Choose color palette"></select>
             <span id="paletteCountBadge" class="palette-sub">120 curated</span>
           </div>
           <div class="palette-actions">
@@ -2233,7 +2264,7 @@ const btnResetColors = document.getElementById("btnResetColors");
 const btnPaletteTop = document.getElementById("btnPaletteTop");
 const btnPrevPalette = document.getElementById("btnPrevPalette");
 const btnNextPalette = document.getElementById("btnNextPalette");
-const paletteNameBadge = document.getElementById("paletteNameBadge");
+const paletteSelect = document.getElementById("paletteSelect");
 const paletteCountBadge = document.getElementById("paletteCountBadge");
 
 let dpr = Math.min(window.devicePixelRatio || 1, 2);
@@ -2292,7 +2323,25 @@ function restorePaletteSnapshot(snap) {
 }
 
 function updatePaletteBadge() {
-  if (paletteNameBadge) paletteNameBadge.textContent = state.paletteName || "Default";
+  if (!paletteSelect) return;
+  const name = state.paletteName || "Default";
+  if (name === "Default") {
+    paletteSelect.value = "default";
+    return;
+  }
+  const idx = CURATED_PALETTES.findIndex(p => p[0] === name);
+  if (idx >= 0) {
+    paletteSelect.value = String(idx);
+  } else {
+    let customOpt = paletteSelect.querySelector('option[value="custom"]');
+    if (!customOpt) {
+      customOpt = document.createElement("option");
+      customOpt.value = "custom";
+      paletteSelect.insertBefore(customOpt, paletteSelect.firstChild.nextSibling);
+    }
+    customOpt.textContent = name;
+    paletteSelect.value = "custom";
+  }
 }
 
 function pushUndo() {
@@ -2396,6 +2445,7 @@ function updateControls() {
   if (btnPrevPalette) btnPrevPalette.disabled = paletteHistoryIdx <= 0 || state.solving;
   if (btnNextPalette) btnNextPalette.disabled = state.solving;
   if (btnPaletteTop) btnPaletteTop.disabled = state.solving;
+  if (paletteSelect) paletteSelect.disabled = state.solving;
 }
 
 /* ============================================================================
@@ -2663,6 +2713,47 @@ function prevCuratedPalette() {
   applyCuratedPalette(paletteHistory[paletteHistoryIdx], true);
 }
 
+function populatePaletteSelect() {
+  if (!paletteSelect) return;
+  paletteSelect.innerHTML = "";
+  const defOpt = document.createElement("option");
+  defOpt.value = "default";
+  defOpt.textContent = "Default";
+  paletteSelect.appendChild(defOpt);
+  CURATED_PALETTES.forEach(([name], idx) => {
+    const opt = document.createElement("option");
+    opt.value = String(idx);
+    opt.textContent = `${idx + 1}. ${name}`;
+    paletteSelect.appendChild(opt);
+  });
+  updatePaletteBadge();
+}
+
+paletteSelect.addEventListener("change", () => {
+  if (state.solving) return;
+  const val = paletteSelect.value;
+  if (val === "default") {
+    pushUndo();
+    const fresh = cloneDefaultPalette();
+    for (const k of SHARED_COLOR_KEYS) PALETTE[k] = fresh[k];
+    state.paletteName = "Default";
+    updatePaletteBadge();
+    if (paletteCountBadge) paletteCountBadge.textContent = CURATED_PALETTES.length + " curated";
+    renderSwatches();
+    renderTray();
+    updateControls();
+    requestRender();
+    return;
+  }
+  const idx = parseInt(val, 10);
+  if (!Number.isNaN(idx) && idx >= 0 && idx < CURATED_PALETTES.length) {
+    paletteHistory.push(idx);
+    paletteHistoryIdx = paletteHistory.length - 1;
+    applyCuratedPalette(idx, true);
+  }
+});
+
+populatePaletteSelect();
 btnNextPalette.addEventListener("click", nextCuratedPalette);
 btnPaletteTop.addEventListener("click", nextCuratedPalette);
 btnPrevPalette.addEventListener("click", prevCuratedPalette);
