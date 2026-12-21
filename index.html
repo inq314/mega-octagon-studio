@@ -233,6 +233,72 @@
     backdrop-filter: blur(6px);
   }
 
+  /* Clean Video Capture Mode */
+  .app.capture-mode .topbar,
+  .app.capture-mode .tray-panel,
+  .app.capture-mode .canvas-hint {
+    display: none !important;
+  }
+
+  .app.capture-mode {
+    padding-top: 0;
+  }
+
+  .app.capture-mode .workspace {
+    height: 100%;
+  }
+
+  .app.capture-mode .board-stage {
+    flex: 1 1 100% !important;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+  }
+
+  .capture-controls {
+    position: fixed;
+    right: max(12px, env(safe-area-inset-right));
+    bottom: max(14px, env(safe-area-inset-bottom));
+    display: none;
+    align-items: center;
+    gap: 8px;
+    z-index: 60;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .app.capture-mode .capture-controls {
+    display: flex;
+  }
+
+  .app.capture-mode .capture-controls.visible {
+    opacity: 0.85;
+    pointer-events: auto;
+  }
+  .app.capture-mode .capture-controls.visible:hover,
+  .app.capture-mode .capture-controls.visible:active {
+    opacity: 1;
+  }
+
+  .capture-pill {
+    height: 34px;
+    padding: 0 13px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    background: rgba(15, 23, 42, 0.72);
+    color: #f1f5f9;
+    font-size: 12px;
+    font-weight: 600;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    cursor: pointer;
+  }
+  .capture-pill:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+  }
+
   /* Piece Tray Panel */
   .tray-panel {
     flex: 0 0 360px;
@@ -719,6 +785,7 @@
       <button id="btnComplete" class="btn complete-btn" title="Auto-complete your current partial board">🧩 Complete</button>
       <button id="btnCancel" class="btn danger" style="display:none;">✕ Stop</button>
       <button id="btnAnimate" class="btn" title="Replay outward ring-by-ring assembly animation for whatever is on the board">🎞 Animate</button>
+      <button id="btnCapture" class="btn" title="Clean video capture mode — hides all UI &amp; guides (C)">🎥 Capture</button>
       <button id="btnPaletteTop" class="btn palette-btn" title="Shuffle to a new curated 6-color palette (P)">🎨 Palette</button>
 
       <span class="sep"></span>
@@ -773,6 +840,10 @@
       <div class="tray-scroll" id="trayScroll"></div>
     </aside>
   </main>
+  <div class="capture-controls" id="captureControls">
+    <button id="btnCaptureReplay" class="capture-pill" title="Replay assembly animation">▶ Replay</button>
+    <button id="btnCaptureExit" class="capture-pill" title="Exit capture mode (Double-tap / Esc / C)">✕ Exit</button>
+  </div>
 </div>
 
 <!-- Load JSON / Smart PNG Modal -->
@@ -2224,6 +2295,8 @@ const state = {
   hoverWorld: null,
   animateRings: true,
   guideMode: 0,
+  captureMode: false,
+  savedGuideMode: 0,
   solving: false,
   animHandle: null,
   animActive: false,
@@ -2248,6 +2321,11 @@ const styleSelect = document.getElementById("styleSelect");
 const btnComplete = document.getElementById("btnComplete");
 const btnCancel = document.getElementById("btnCancel");
 const btnAnimate = document.getElementById("btnAnimate");
+const appEl = document.querySelector(".app");
+const btnCapture = document.getElementById("btnCapture");
+const captureControls = document.getElementById("captureControls");
+const btnCaptureExit = document.getElementById("btnCaptureExit");
+const btnCaptureReplay = document.getElementById("btnCaptureReplay");
 const btnRotL = document.getElementById("btnRotL");
 const btnRotR = document.getElementById("btnRotR");
 const btnFlip = document.getElementById("btnFlip");
@@ -2439,6 +2517,8 @@ function updateControls() {
   btnGenerate.disabled = state.solving;
   btnComplete.disabled = state.solving || state.pieces.length === 70;
   if (btnAnimate) btnAnimate.disabled = state.solving || state.pieces.length === 0;
+  if (btnCapture) btnCapture.disabled = state.solving;
+  if (btnCaptureReplay) btnCaptureReplay.disabled = state.solving || state.pieces.length === 0;
   btnLoad.disabled = state.solving;
   btnClear.disabled = state.solving;
   btnCancel.style.display = state.solving ? "inline-flex" : "none";
@@ -3147,6 +3227,20 @@ canvas.addEventListener("pointerdown", (e) => {
     return;
   }
 
+  // In Capture Mode, lock out piece selection/placement so taps never select or move pieces
+  if (state.captureMode) {
+    dragState = {
+      type: "pan",
+      startSx: sx,
+      startSy: sy,
+      startCamX: state.cam.x,
+      startCamY: state.cam.y,
+      moved: false,
+      pointerId: e.pointerId
+    };
+    return;
+  }
+
   const [wx, wy] = screenToWorld(sx, sy);
 
   // 1. Always check if the tap hit an existing piece on the board FIRST
@@ -3245,8 +3339,11 @@ canvas.addEventListener("pointermove", (e) => {
   }
 
   if (dragState.type === "pan") {
-    state.cam.x = dragState.startCamX - (sx - dragState.startSx) / state.cam.scale;
-    state.cam.y = dragState.startCamY - (sy - dragState.startSy) / state.cam.scale;
+    const dx = sx - dragState.startSx;
+    const dy = sy - dragState.startSy;
+    if (Math.hypot(dx, dy) > 8) dragState.moved = true;
+    state.cam.x = dragState.startCamX - dx / state.cam.scale;
+    state.cam.y = dragState.startCamY - dy / state.cam.scale;
     requestRender();
     return;
   }
@@ -3265,10 +3362,41 @@ canvas.addEventListener("pointermove", (e) => {
   }
 });
 
+let lastCaptureTapTime = 0;
+let lastCaptureTapX = 0;
+let lastCaptureTapY = 0;
+
 function endPointer(e) {
+  const wasCaptureTap = (
+    e.type === "pointerup" &&
+    state.captureMode &&
+    dragState &&
+    dragState.type === "pan" &&
+    !dragState.moved &&
+    activePointers.size === 1
+  );
   activePointers.delete(e.pointerId);
   if (activePointers.size < 2 && dragState && dragState.type === "pinch") dragState = null;
   if (activePointers.size === 0) dragState = null;
+
+  if (wasCaptureTap) {
+    const now = performance.now();
+    const dt = now - lastCaptureTapTime;
+    const dist = Math.hypot(e.clientX - lastCaptureTapX, e.clientY - lastCaptureTapY);
+    if (dt < 320 && dist < 28) {
+      lastCaptureTapTime = 0;
+      setCaptureMode(false);
+    } else {
+      lastCaptureTapTime = now;
+      lastCaptureTapX = e.clientX;
+      lastCaptureTapY = e.clientY;
+      if (captureControls.classList.contains("visible")) {
+        hideCaptureControls();
+      } else {
+        showCaptureControlsTemporarily();
+      }
+    }
+  }
 }
 canvas.addEventListener("pointerup", endPointer);
 canvas.addEventListener("pointercancel", endPointer);
@@ -3540,6 +3668,62 @@ function replayBoardAnimation() {
 
 btnAnimate.addEventListener("click", replayBoardAnimation);
 
+let captureHideTimer = null;
+
+function hideCaptureControls() {
+  clearTimeout(captureHideTimer);
+  captureHideTimer = null;
+  if (captureControls) captureControls.classList.remove("visible");
+}
+
+function showCaptureControlsTemporarily() {
+  if (!captureControls || !state.captureMode) return;
+  captureControls.classList.add("visible");
+  clearTimeout(captureHideTimer);
+  captureHideTimer = setTimeout(() => {
+    captureControls.classList.remove("visible");
+  }, 2500);
+}
+
+function setCaptureMode(on) {
+  if (on && state.solving) return;
+  const next = !!on;
+  if (state.captureMode === next) return;
+  state.captureMode = next;
+  appEl.classList.toggle("capture-mode", next);
+  if (next) {
+    state.selectedUid = null;
+    state.trayPieceId = null;
+    state.savedGuideMode = state.guideMode;
+    state.guideMode = 3; // Hide guidelines for clean video capture
+    showCaptureControlsTemporarily();
+  } else {
+    hideCaptureControls();
+    state.guideMode = state.savedGuideMode;
+    renderTray();
+  }
+  updateControls();
+  requestAnimationFrame(() => {
+    resizeCanvas(true);
+    requestRender();
+  });
+  setTimeout(() => {
+    resizeCanvas(true);
+    requestRender();
+  }, 180);
+}
+
+btnCapture.addEventListener("click", () => setCaptureMode(true));
+btnCaptureExit.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setCaptureMode(false);
+});
+btnCaptureReplay.addEventListener("click", (e) => {
+  e.stopPropagation();
+  hideCaptureControls();
+  replayBoardAnimation();
+});
+
 btnRotL.addEventListener("click", () => rotateActive(-1));
 btnRotR.addEventListener("click", () => rotateActive(1));
 btnFlip.addEventListener("click", flipActive);
@@ -3778,8 +3962,13 @@ window.addEventListener("keydown", (e) => {
   else if (k === "r" || k === "e") { e.preventDefault(); rotateActive(1); }
   else if (k === "f") { e.preventDefault(); flipActive(); }
   else if (k === "p") { e.preventDefault(); if (e.shiftKey) prevCuratedPalette(); else nextCuratedPalette(); }
+  else if (k === "c") { e.preventDefault(); setCaptureMode(!state.captureMode); }
   else if (k === "delete" || k === "backspace") { e.preventDefault(); deleteSelected(); }
   else if (k === "escape") {
+    if (state.captureMode) {
+      setCaptureMode(false);
+      return;
+    }
     state.selectedUid = null;
     state.trayPieceId = null;
     loadModal.classList.remove("open");
