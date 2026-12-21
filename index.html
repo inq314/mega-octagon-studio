@@ -2300,6 +2300,7 @@ const state = {
   solving: false,
   animHandle: null,
   animActive: false,
+  spinAnim: null,
   cam: { x: 0, y: 0, scale: 18 }
 };
 
@@ -2361,7 +2362,8 @@ function fitCamera() {
   const minDim = Math.min(rect.width, rect.height);
   state.cam.x = 0;
   state.cam.y = 0;
-  state.cam.scale = Math.max(6, (minDim * 0.455) / (13 * (0.5 + S)));
+  const fitFactor = state.captureMode ? 0.37 : 0.455;
+  state.cam.scale = Math.max(6, (minDim * fitFactor) / (13 * (0.5 + S)));
 }
 
 function worldToScreen(wx, wy) {
@@ -3004,6 +3006,24 @@ function drawBoard() {
   ctx.scale(state.cam.scale, state.cam.scale);
   ctx.translate(-state.cam.x, -state.cam.y);
 
+  const now = performance.now();
+  let stillAnimating = false;
+  if (state.spinAnim) {
+    const dtSpin = now - state.spinAnim.start;
+    if (dtSpin < 0) {
+      stillAnimating = true;
+    } else if (dtSpin < state.spinAnim.duration) {
+      stillAnimating = true;
+      const t = dtSpin / state.spinAnim.duration;
+      // Smooth ease-in-out cubic so rotation accelerates gently and settles cleanly
+      const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      ctx.rotate(state.spinAnim.totalAngle * ease);
+    } else {
+      ctx.rotate(state.spinAnim.totalAngle);
+      state.spinAnim = null;
+    }
+  }
+
   const px = 1 / state.cam.scale;
 
   // 1. Side-13 Mega Octagon Frame Base
@@ -3081,8 +3101,6 @@ function drawBoard() {
   ctx.stroke();
 
   // 4. Placed Pieces (8-Way C8 Radial Symmetry)
-  const now = performance.now();
-  let stillAnimating = false;
 
   for (const p of state.pieces) {
     const def = PIECE_BY_ID[p.id];
@@ -3175,6 +3193,7 @@ function stopAnimation() {
   if (state.animHandle) cancelAnimationFrame(state.animHandle);
   state.animHandle = null;
   state.animActive = false;
+  state.spinAnim = null;
   for (const p of state.pieces) delete p.bornAt;
 }
 
@@ -3650,15 +3669,25 @@ btnCancel.addEventListener("click", () => {
   updateStatus();
 });
 
-function replayBoardAnimation() {
+function replayBoardAnimation(startDelayMs, rotateAngle) {
   if (state.solving || state.pieces.length === 0) return;
   stopAnimation();
   state.selectedUid = null;
   // Sort pieces radially outward so the rebuild always animates from Center Octagon (Piece 1) outward
   const ordered = state.pieces.slice().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
-  const baseTime = performance.now() + 30;
+  const delay = typeof startDelayMs === "number" ? startDelayMs : 30;
+  const baseTime = performance.now() + delay;
+  const stepMs = 24;
   for (let i = 0; i < ordered.length; i++) {
-    ordered[i].bornAt = baseTime + i * 24;
+    ordered[i].bornAt = baseTime + i * stepMs;
+  }
+  if (typeof rotateAngle === "number" && rotateAngle !== 0) {
+    const buildDuration = (ordered.length - 1) * stepMs + 210;
+    state.spinAnim = {
+      start: baseTime,
+      duration: buildDuration,
+      totalAngle: rotateAngle
+    };
   }
   state.pieces = ordered;
   state.animActive = true;
@@ -3666,7 +3695,7 @@ function replayBoardAnimation() {
   requestRender();
 }
 
-btnAnimate.addEventListener("click", replayBoardAnimation);
+btnAnimate.addEventListener("click", () => replayBoardAnimation(30));
 
 let captureHideTimer = null;
 
@@ -3698,6 +3727,7 @@ function setCaptureMode(on) {
     state.guideMode = 3; // Hide guidelines for clean video capture
     showCaptureControlsTemporarily();
   } else {
+    stopAnimation();
     hideCaptureControls();
     state.guideMode = state.savedGuideMode;
     renderTray();
@@ -3721,7 +3751,7 @@ btnCaptureExit.addEventListener("click", (e) => {
 btnCaptureReplay.addEventListener("click", (e) => {
   e.stopPropagation();
   hideCaptureControls();
-  replayBoardAnimation();
+  replayBoardAnimation(650, Math.PI / 2);
 });
 
 btnRotL.addEventListener("click", () => rotateActive(-1));
