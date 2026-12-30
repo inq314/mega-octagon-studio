@@ -784,6 +784,7 @@
       </select>
       <button id="btnComplete" class="btn complete-btn" title="Auto-complete your current partial board">🧩 Complete</button>
       <button id="btnCancel" class="btn danger" style="display:none;">✕ Stop</button>
+      <button id="btnFreePlay" class="btn" title="Free-Play Mode: place 1 piece at a time, unlimited pieces, no center octagon">✨ Free-Play</button>
       <button id="btnAnimate" class="btn" title="Replay outward ring-by-ring assembly animation for whatever is on the board">🎞 Animate</button>
       <button id="btnCapture" class="btn" title="Clean video capture mode — hides all UI &amp; guides (C)">🎥 Capture</button>
       <button id="btnPaletteTop" class="btn palette-btn" title="Shuffle to a new curated 6-color palette (P)">🎨 Palette</button>
@@ -2353,16 +2354,40 @@ function getRegOctVerts(L) {
   return [[-h, -r], [h, -r], [r, -h], [r, h], [h, r], [-h, r], [-r, h], [-r, -h]];
 }
 
-const STATIC_SNAP_PTS = [];
+const CENTER_SNAP_PTS = getRegOctVerts(1);
+const OUTER_SNAP_PTS = [];
+const GUIDE_OCT_CORNERS = [];    // Corners of octagon guidelines L=2..12
+const GUIDE_OCT_EDGES = [];      // Edges of octagons L=2..13: { x1, y1, x2, y2, ux, uy, len, isOuter }
+const GUIDE_AXIS_RAYS = [];      // 8 radial 45° axis rays from (0,0) to L=13 edges
+
+function makeSnapSeg(x1, y1, x2, y2, isOuter) {
+  const dx = x2 - x1, dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  return { x1, y1, x2, y2, ux: dx / len, uy: dy / len, len, isOuter: !!isOuter };
+}
+
 {
-  for (const v of getRegOctVerts(1)) STATIC_SNAP_PTS.push(v);
   const o13 = getRegOctVerts(13);
   for (let i = 0; i < 8; i++) {
     const [x1, y1] = o13[i], [x2, y2] = o13[(i + 1) % 8];
     for (let t = 0; t < 13; t++) {
       const u = t / 13;
-      STATIC_SNAP_PTS.push([x1 + (x2 - x1) * u, y1 + (y2 - y1) * u]);
+      OUTER_SNAP_PTS.push([x1 + (x2 - x1) * u, y1 + (y2 - y1) * u]);
     }
+    GUIDE_OCT_EDGES.push(makeSnapSeg(x1, y1, x2, y2, true));
+  }
+  for (let L = 2; L <= 12; L++) {
+    const ov = getRegOctVerts(L);
+    for (let i = 0; i < 8; i++) {
+      const [x1, y1] = ov[i], [x2, y2] = ov[(i + 1) % 8];
+      GUIDE_OCT_CORNERS.push([x1, y1]);
+      GUIDE_OCT_EDGES.push(makeSnapSeg(x1, y1, x2, y2, false));
+    }
+  }
+  const rMid = 13 * (0.5 + S);
+  for (let k = 0; k < 8; k++) {
+    const angAxis = k * Math.PI / 4;
+    GUIDE_AXIS_RAYS.push(makeSnapSeg(0, 0, Math.cos(angAxis) * rMid, Math.sin(angAxis) * rMid, false));
   }
 }
 
@@ -2382,6 +2407,8 @@ const state = {
   hoverWorld: null,
   animateRings: true,
   guideMode: 0,
+  freePlay: false,
+  modeBuffers: { regular: null, freePlay: null },
   captureMode: false,
   savedGuideMode: 0,
   solving: false,
@@ -2407,6 +2434,7 @@ const btnGenerate = document.getElementById("btnGenerate");
 const styleSelect = document.getElementById("styleSelect");
 const btnComplete = document.getElementById("btnComplete");
 const btnCancel = document.getElementById("btnCancel");
+const btnFreePlay = document.getElementById("btnFreePlay");
 const btnAnimate = document.getElementById("btnAnimate");
 const appEl = document.querySelector(".app");
 const btnCapture = document.getElementById("btnCapture");
@@ -2547,29 +2575,38 @@ function countUsedById() {
 function remainingQty(pid) {
   const def = PIECE_BY_ID[pid];
   if (!def) return 0;
+  if (state.freePlay) return Infinity;
   const used = state.pieces.reduce((acc, p) => acc + (p.id === pid ? 1 : 0), 0);
   return Math.max(0, def.qty - used);
 }
 
 function snapCandidate(id, rawX, rawY, rot, flipped, excludeUid) {
   const candVerts = getWorldVerts(id, rawX, rawY, rot, flipped);
-  const targets = STATIC_SNAP_PTS.slice();
+  const symCount = state.freePlay ? 1 : 8;
+  const showOcts = state.guideMode === 0 || state.guideMode === 1;
+  const showSlices = state.guideMode === 0 || state.guideMode === 2;
+
+  // Priority 1: Piece vertices + static frame vertices (Center Octagon in regular mode, Side-13 frame)
+  const pieceTargets = state.freePlay
+    ? OUTER_SNAP_PTS.slice()
+    : CENTER_SNAP_PTS.concat(OUTER_SNAP_PTS);
   for (const p of state.pieces) {
     if (p.uid === excludeUid) continue;
     const base = getWorldVerts(p.id, p.x, p.y, p.rot, p.flipped);
-    for (let k = 0; k < 8; k++) {
-      for (const [vx, vy] of base) targets.push(rotPt45(vx, vy, k));
+    for (let k = 0; k < symCount; k++) {
+      for (const [vx, vy] of base) pieceTargets.push(k === 0 ? [vx, vy] : rotPt45(vx, vy, k));
     }
   }
+
   const snapRadius = Math.min(0.62, 18 / state.cam.scale);
   let bestD2 = snapRadius * snapRadius;
   let bestDx = 0, bestDy = 0, snapped = false;
 
   for (let i = 0; i < candVerts.length; i++) {
     const [vx, vy] = candVerts[i];
-    for (let j = 0; j < targets.length; j++) {
-      const dx = targets[j][0] - vx;
-      const dy = targets[j][1] - vy;
+    for (let j = 0; j < pieceTargets.length; j++) {
+      const dx = pieceTargets[j][0] - vx;
+      const dy = pieceTargets[j][1] - vy;
       const d2 = dx * dx + dy * dy;
       if (d2 < bestD2) {
         bestD2 = d2;
@@ -2579,6 +2616,81 @@ function snapCandidate(id, rawX, rawY, rot, flipped, excludeUid) {
       }
     }
   }
+  if (snapped) {
+    return { x: rawX + bestDx, y: rawY + bestDy, snapped: true };
+  }
+
+  // Priority 2: Piece vertex -> octagon guideline corners (L=2..12) and central point (0,0)
+  const guidePts = [];
+  if (showOcts || showSlices) {
+    guidePts.push([0, 0]);
+  }
+  if (showOcts) {
+    for (let i = 0; i < GUIDE_OCT_CORNERS.length; i++) guidePts.push(GUIDE_OCT_CORNERS[i]);
+  }
+
+  const guidePtRadius = Math.min(0.5, 15 / state.cam.scale);
+  let bestGD2 = guidePtRadius * guidePtRadius;
+  for (let i = 0; i < candVerts.length; i++) {
+    const [vx, vy] = candVerts[i];
+    for (let j = 0; j < guidePts.length; j++) {
+      const dx = guidePts[j][0] - vx;
+      const dy = guidePts[j][1] - vy;
+      const d2 = dx * dx + dy * dy;
+      if (d2 < bestGD2) {
+        bestGD2 = d2;
+        bestDx = dx;
+        bestDy = dy;
+        snapped = true;
+      }
+    }
+  }
+  if (snapped) {
+    return { x: rawX + bestDx, y: rawY + bestDy, snapped: true };
+  }
+
+  // Priority 3: Collinear edge-to-guideline snap (piece edge lies flush on octagon rings or 45° axis rays)
+  const guideSegs = [];
+  for (let i = 0; i < GUIDE_OCT_EDGES.length; i++) {
+    if (GUIDE_OCT_EDGES[i].isOuter || showOcts) guideSegs.push(GUIDE_OCT_EDGES[i]);
+  }
+  if (showSlices) {
+    for (let i = 0; i < GUIDE_AXIS_RAYS.length; i++) guideSegs.push(GUIDE_AXIS_RAYS[i]);
+  }
+
+  const edgeSnapRadius = Math.min(0.42, 13 / state.cam.scale);
+  let bestEdgeD = edgeSnapRadius;
+  const nV = candVerts.length;
+  for (let i = 0; i < nV; i++) {
+    const [x1, y1] = candVerts[i];
+    const [x2, y2] = candVerts[(i + 1) % nV];
+    const edx = x2 - x1, edy = y2 - y1;
+    const elen = Math.hypot(edx, edy);
+    if (elen < 1e-6) continue;
+    const eux = edx / elen, euy = edy / elen;
+
+    for (let j = 0; j < guideSegs.length; j++) {
+      const seg = guideSegs[j];
+      // Check parallel (cross product near 0)
+      if (Math.abs(eux * seg.uy - euy * seg.ux) > 0.02) continue;
+      // Project piece edge endpoints onto guideline segment
+      const t1 = (x1 - seg.x1) * seg.ux + (y1 - seg.y1) * seg.uy;
+      const t2 = (x2 - seg.x1) * seg.ux + (y2 - seg.y1) * seg.uy;
+      const tMin = Math.min(t1, t2), tMax = Math.max(t1, t2);
+      if (tMax < -0.25 || tMin > seg.len + 0.25) continue;
+      // Signed perpendicular distance from piece edge to guideline
+      const nx = -seg.uy, ny = seg.ux;
+      const signedPerp = (x1 - seg.x1) * nx + (y1 - seg.y1) * ny;
+      const absPerp = Math.abs(signedPerp);
+      if (absPerp < bestEdgeD) {
+        bestEdgeD = absPerp;
+        bestDx = -signedPerp * nx;
+        bestDy = -signedPerp * ny;
+        snapped = true;
+      }
+    }
+  }
+
   return { x: rawX + bestDx, y: rawY + bestDy, snapped };
 }
 
@@ -2586,6 +2698,12 @@ function updateStatus(customText, cls) {
   if (customText) {
     statusPill.textContent = customText;
     statusPill.className = "status-pill" + (cls ? " " + cls : "");
+    return;
+  }
+  if (state.freePlay) {
+    const n = state.pieces.length;
+    statusPill.textContent = `${n} ${n === 1 ? "pc" : "pcs"} · Free-Play`;
+    statusPill.className = "status-pill";
     return;
   }
   const total = 1 + state.pieces.length * 8;
@@ -2602,8 +2720,15 @@ function updateControls() {
   btnRotL.disabled = (state.selectedUid === null && state.trayPieceId === null) || state.solving;
   btnRotR.disabled = (state.selectedUid === null && state.trayPieceId === null) || state.solving;
   btnFlip.disabled = (state.selectedUid === null && state.trayPieceId === null) || state.solving;
-  btnGenerate.disabled = state.solving;
-  btnComplete.disabled = state.solving || state.pieces.length === 70;
+  btnGenerate.style.display = state.freePlay ? "none" : "";
+  styleSelect.style.display = state.freePlay ? "none" : "";
+  btnComplete.style.display = state.freePlay ? "none" : "";
+  btnGenerate.disabled = state.solving || state.freePlay;
+  btnComplete.disabled = state.solving || state.freePlay || state.pieces.length === 70;
+  if (btnFreePlay) {
+    btnFreePlay.disabled = state.solving;
+    btnFreePlay.classList.toggle("active", state.freePlay);
+  }
   if (btnAnimate) btnAnimate.disabled = state.solving || state.pieces.length === 0;
   if (btnCapture) btnCapture.disabled = state.solving;
   if (btnCaptureReplay) btnCaptureReplay.disabled = state.solving || state.pieces.length === 0;
@@ -2999,7 +3124,7 @@ function renderTray() {
           <input type="color" class="hex-native" value="${pal.fill}" />
           <input type="text" class="hex-input" maxlength="7" spellcheck="false" value="${pal.fill.toUpperCase()}" />
         </label>
-        <span class="group-rem">${remGroup}/${totalGroup}</span>
+        <span class="group-rem">${state.freePlay ? "∞" : (remGroup + "/" + totalGroup)}</span>
       </span>
     `;
 
@@ -3017,7 +3142,7 @@ function renderTray() {
     grid.className = "piece-grid";
 
     for (const def of defs) {
-      const rem = Math.max(0, def.qty - (used[def.id] || 0));
+      const rem = state.freePlay ? Infinity : Math.max(0, def.qty - (used[def.id] || 0));
       const card = document.createElement("button");
       card.type = "button";
       card.className = "piece-card"
@@ -3025,7 +3150,7 @@ function renderTray() {
         + (rem === 0 ? " exhausted" : "");
       card.innerHTML = `
         <div class="card-top">
-          <span class="card-qty">${rem}/${def.qty}</span>
+          <span class="card-qty">${state.freePlay ? "∞" : (rem + "/" + def.qty)}</span>
         </div>
         ${buildPieceSVG(def)}
         <div class="piece-name">${def.name}</div>
@@ -3160,18 +3285,21 @@ function drawBoard() {
     ctx.restore();
   }
 
-  // 3. Center Octagon (Piece 1)
-  const oct1 = getRegOctVerts(1);
-  const cPal = PALETTE[state.centerColor] || PALETTE.white;
-  tracePoly(oct1);
-  ctx.fillStyle = cPal.fill;
-  ctx.fill();
-  ctx.lineWidth = 0.75 * px;
-  ctx.strokeStyle = cPal.stroke;
-  ctx.lineJoin = "round";
-  ctx.stroke();
+  // 3. Center Octagon (Piece 1 — Regular Mode only)
+  if (!state.freePlay) {
+    const oct1 = getRegOctVerts(1);
+    const cPal = PALETTE[state.centerColor] || PALETTE.white;
+    tracePoly(oct1);
+    ctx.fillStyle = cPal.fill;
+    ctx.fill();
+    ctx.lineWidth = 0.75 * px;
+    ctx.strokeStyle = cPal.stroke;
+    ctx.lineJoin = "round";
+    ctx.stroke();
+  }
 
-  // 4. Placed Pieces (8-Way C8 Radial Symmetry)
+  // 4. Placed Pieces (8-Way C8 Radial Symmetry in Regular Mode; single piece in Free-Play)
+  const symCount = state.freePlay ? 1 : 8;
 
   for (const p of state.pieces) {
     const def = PIECE_BY_ID[p.id];
@@ -3201,11 +3329,11 @@ function drawBoard() {
     ctx.save();
     if (alphaPop < 1) ctx.globalAlpha = alphaPop;
 
-    for (let k = 0; k < 8; k++) {
-      const rv = baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k));
+    for (let k = 0; k < symCount; k++) {
+      const rv = k === 0 ? baseVerts : baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k));
       let drawV = rv;
       if (scalePop < 1) {
-        const [rcx, rcy] = rotPt45(p.x, p.y, k);
+        const [rcx, rcy] = k === 0 ? [p.x, p.y] : rotPt45(p.x, p.y, k);
         drawV = rv.map(([vx, vy]) => [rcx + (vx - rcx) * scalePop, rcy + (vy - rcy) * scalePop]);
       }
       tracePoly(drawV);
@@ -3231,8 +3359,8 @@ function drawBoard() {
     const pal = PALETTE[def.color];
     const baseVerts = getWorldVerts(state.trayPieceId, snap.x, snap.y, state.ghostRot, state.ghostFlipped);
     ctx.save();
-    for (let k = 0; k < 8; k++) {
-      const rv = baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k));
+    for (let k = 0; k < symCount; k++) {
+      const rv = k === 0 ? baseVerts : baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k));
       tracePoly(rv);
       ctx.globalAlpha = k === 0 ? 0.62 : 0.28;
       ctx.fillStyle = pal.fill;
@@ -3282,11 +3410,12 @@ function ptInPoly2D(px, py, verts) {
 }
 
 function hitTestPiece(wx, wy) {
+  const symCount = state.freePlay ? 1 : 8;
   for (let i = state.pieces.length - 1; i >= 0; i--) {
     const p = state.pieces[i];
     const base = getWorldVerts(p.id, p.x, p.y, p.rot, p.flipped);
-    for (let k = 0; k < 8; k++) {
-      const rv = base.map(([vx, vy]) => rotPt45(vx, vy, k));
+    for (let k = 0; k < symCount; k++) {
+      const rv = k === 0 ? base : base.map(([vx, vy]) => rotPt45(vx, vy, k));
       if (ptInPoly2D(wx, wy, rv)) return { piece: p, copyK: k };
     }
   }
@@ -3681,21 +3810,23 @@ function extractPngTextChunk(buf, keyword) {
 
 function buildExportPayload() {
   const sorted = state.pieces.slice().sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
+  const serialized = sorted.map(p => ({
+    id: p.id,
+    x: +p.x.toFixed(6),
+    y: +p.y.toFixed(6),
+    rot: ((p.rot | 0) % 8 + 8) % 8,
+    flipped: !!p.flipped
+  }));
   return {
     version: 4,
+    freePlay: !!state.freePlay,
     centerColor: state.centerColor,
     paletteName: state.paletteName,
     customPalette: snapshotPalette(),
-    totalBoardPieces: 1 + sorted.length * 8,
-    pieces: [{ id: 0, x: 0, y: 0, rot: 0, flipped: false }].concat(
-      sorted.map(p => ({
-        id: p.id,
-        x: +p.x.toFixed(6),
-        y: +p.y.toFixed(6),
-        rot: ((p.rot | 0) % 8 + 8) % 8,
-        flipped: !!p.flipped
-      }))
-    )
+    totalBoardPieces: state.freePlay ? sorted.length : (1 + sorted.length * 8),
+    pieces: state.freePlay
+      ? serialized
+      : [{ id: 0, x: 0, y: 0, rot: 0, flipped: false }].concat(serialized)
   };
 }
 
@@ -3738,6 +3869,40 @@ btnCancel.addEventListener("click", () => {
   stopWorker();
   updateStatus();
 });
+
+function setFreePlayMode(on) {
+  if (state.solving) return;
+  const next = !!on;
+  if (state.freePlay === next) return;
+  stopAnimation();
+
+  // Preserve current mode's board & undo stack so toggling modes never loses work
+  const prevKey = state.freePlay ? "freePlay" : "regular";
+  state.modeBuffers[prevKey] = {
+    pieces: state.pieces.map(p => ({ uid: p.uid, id: p.id, x: p.x, y: p.y, rot: p.rot, flipped: p.flipped })),
+    undoStack: state.undoStack.slice()
+  };
+
+  state.freePlay = next;
+  const nextKey = next ? "freePlay" : "regular";
+  const saved = state.modeBuffers[nextKey];
+  if (saved) {
+    state.pieces = saved.pieces.map(p => ({ uid: p.uid, id: p.id, x: p.x, y: p.y, rot: p.rot, flipped: p.flipped }));
+    state.undoStack = saved.undoStack.slice();
+  } else {
+    state.pieces = [];
+    state.undoStack = [];
+  }
+
+  state.selectedUid = null;
+  state.trayPieceId = null;
+  renderTray();
+  updateStatus();
+  updateControls();
+  requestRender();
+}
+
+btnFreePlay.addEventListener("click", () => setFreePlayMode(!state.freePlay));
 
 function replayBoardAnimation(startDelayMs) {
   if (state.solving || state.pieces.length === 0) return;
@@ -3868,21 +4033,24 @@ btnExportPng.addEventListener("click", () => {
   g.fillStyle = "#0e172a";
   g.fill();
 
-  const cPal = PALETTE[state.centerColor] || PALETTE.white;
-  tracePoly(getRegOctVerts(1), g);
-  g.fillStyle = cPal.fill;
-  g.fill();
-  g.lineWidth = 0.9 * px;
-  g.strokeStyle = cPal.stroke;
-  g.lineJoin = "round";
-  g.stroke();
+  if (!state.freePlay) {
+    const cPal = PALETTE[state.centerColor] || PALETTE.white;
+    tracePoly(getRegOctVerts(1), g);
+    g.fillStyle = cPal.fill;
+    g.fill();
+    g.lineWidth = 0.9 * px;
+    g.strokeStyle = cPal.stroke;
+    g.lineJoin = "round";
+    g.stroke();
+  }
 
+  const symCount = state.freePlay ? 1 : 8;
   for (const p of state.pieces) {
     const def = PIECE_BY_ID[p.id];
     const pal = PALETTE[def.color];
     const baseVerts = getWorldVerts(p.id, p.x, p.y, p.rot, p.flipped);
-    for (let k = 0; k < 8; k++) {
-      tracePoly(baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k)), g);
+    for (let k = 0; k < symCount; k++) {
+      tracePoly(k === 0 ? baseVerts : baseVerts.map(([vx, vy]) => rotPt45(vx, vy, k)), g);
       g.fillStyle = pal.fill;
       g.fill();
       g.lineWidth = 0.8 * px;
@@ -3955,7 +4123,8 @@ boardStage.addEventListener("drop", async (e) => {
   if (!f || state.solving) return;
   try {
     const rawText = await readPuzzleFileToText(f);
-    const { centerColor, customPalette, paletteName, pieces } = parseImportedJSON(rawText);
+    const { centerColor, customPalette, paletteName, freePlay, pieces } = parseImportedJSON(rawText);
+    if (freePlay !== state.freePlay) setFreePlayMode(freePlay);
     if (customPalette) {
       restorePaletteSnapshot(customPalette);
       state.paletteName = paletteName || "Custom";
@@ -3964,7 +4133,10 @@ boardStage.addEventListener("drop", async (e) => {
     state.centerColor = centerColor;
     renderSwatches();
     renderTray();
-    applySolvedPieces(pieces, pieces.length === 70 ? "Loaded 561 / 561 pcs" : `Loaded ${1 + pieces.length * 8} / 561 pcs`);
+    const loadMsg = state.freePlay
+      ? `Loaded ${pieces.length} pcs · Free-Play`
+      : (pieces.length === 70 ? "Loaded 561 / 561 pcs" : `Loaded ${1 + pieces.length * 8} / 561 pcs`);
+    applySolvedPieces(pieces, loadMsg);
   } catch (err) {
     alert(err.message);
   }
@@ -4009,14 +4181,16 @@ function parseImportedJSON(rawText) {
       parsed.push({ id: item.id | 0, x: +item.x, y: +item.y, rot: item.rot | 0, flipped: !!item.flipped, isNew: true });
     }
   }
+  const freePlay = !!(data && typeof data === "object" && !Array.isArray(data) && data.freePlay);
   parsed.sort((a, b) => Math.hypot(a.x, a.y) - Math.hypot(b.x, b.y));
-  return { centerColor, customPalette, paletteName, pieces: parsed };
+  return { centerColor, customPalette, paletteName, freePlay, pieces: parsed };
 }
 
 document.getElementById("btnLoadApply").addEventListener("click", () => {
   try {
-    const { centerColor, customPalette, paletteName, pieces } = parseImportedJSON(jsonPaste.value.trim());
+    const { centerColor, customPalette, paletteName, freePlay, pieces } = parseImportedJSON(jsonPaste.value.trim());
     loadModal.classList.remove("open");
+    if (freePlay !== state.freePlay) setFreePlayMode(freePlay);
     if (customPalette) {
       restorePaletteSnapshot(customPalette);
       state.paletteName = paletteName || "Custom";
@@ -4025,7 +4199,10 @@ document.getElementById("btnLoadApply").addEventListener("click", () => {
     state.centerColor = centerColor;
     renderSwatches();
     renderTray();
-    applySolvedPieces(pieces, pieces.length === 70 ? "Loaded 561 / 561 pcs" : `Loaded ${1 + pieces.length * 8} / 561 pcs`);
+    const loadMsg = state.freePlay
+      ? `Loaded ${pieces.length} pcs · Free-Play`
+      : (pieces.length === 70 ? "Loaded 561 / 561 pcs" : `Loaded ${1 + pieces.length * 8} / 561 pcs`);
+    applySolvedPieces(pieces, loadMsg);
   } catch (err) {
     alert("Invalid JSON: " + err.message);
   }
