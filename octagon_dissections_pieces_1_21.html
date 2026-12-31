@@ -1,0 +1,1532 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+<title>Octagon Dissections — Pieces #1–#21</title>
+<style>
+  :root {
+    --bg: #0b0f19;
+    --bg-inner: #131c31;
+    --panel: rgba(15, 23, 42, 0.86);
+    --panel-2: rgba(30, 41, 59, 0.9);
+    --border: rgba(148, 163, 184, 0.2);
+    --border-strong: rgba(148, 163, 184, 0.36);
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --accent: #38bdf8;
+    --c-black: #64748b;
+    --c-red: #dc4c4c;
+    --c-blue: #3b78b8;
+    --c-pink: #e5a3be;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    height: 100dvh;
+    overflow: hidden;
+    background: radial-gradient(circle at 50% 48%, var(--bg-inner) 0%, var(--bg) 58%, #060911 100%);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  .app {
+    position: relative;
+    width: 100%;
+    height: 100dvh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: max(10px, env(safe-area-inset-top)) 14px max(12px, env(safe-area-inset-bottom));
+    gap: 8px;
+  }
+
+  /* =========================================================================
+   * Top Header & Piece Selector Bar
+   * ========================================================================= */
+  .topbar {
+    width: 100%;
+    max-width: 920px;
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+    z-index: 10;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  .nav-row {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 7px 12px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.34);
+  }
+
+  .selector-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: 0 1 auto;
+  }
+
+  .nav-btn {
+    width: 31px;
+    height: 31px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 0.12s, border-color 0.12s, transform 0.08s;
+  }
+  .nav-btn:hover { background: rgba(51, 65, 85, 0.95); border-color: rgba(148, 163, 184, 0.55); }
+  .nav-btn:active { transform: scale(0.95); }
+
+  .piece-select {
+    height: 31px;
+    padding: 0 28px 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    outline: none;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: linear-gradient(45deg, transparent 50%, #94a3b8 50%), linear-gradient(135deg, #94a3b8 50%, transparent 50%);
+    background-position: calc(100% - 13px) 12px, calc(100% - 8px) 12px;
+    background-size: 5px 5px, 5px 5px;
+    background-repeat: no-repeat;
+  }
+  .piece-select:focus { border-color: var(--accent); }
+
+  .info-group {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+  }
+
+  .info-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: #e2e8f0;
+    background: rgba(30, 41, 59, 0.78);
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    padding: 4px 11px;
+    white-space: nowrap;
+  }
+
+  .info-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    flex: 0 0 8px;
+  }
+
+  .seq-code {
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    color: #7dd3fc;
+    letter-spacing: 0.05em;
+  }
+
+  .info-sep { color: rgba(148, 163, 184, 0.45); }
+
+  .stage-badge {
+    font-size: 11px;
+    font-weight: 700;
+    color: #e0f2fe;
+    background: rgba(56, 189, 248, 0.16);
+    border: 1px solid rgba(56, 189, 248, 0.38);
+    border-radius: 999px;
+    padding: 4px 10px;
+    white-space: nowrap;
+  }
+
+  /* Quick-Jump Pill Strip (1–21) */
+  .pill-strip {
+    width: 100%;
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    overflow-x: auto;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    padding: 2px 2px;
+    justify-content: safe center;
+  }
+  .pill-strip::-webkit-scrollbar { display: none; }
+
+  .p-pill {
+    flex: 0 0 auto;
+    min-width: 30px;
+    height: 24px;
+    padding: 0 7px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.22);
+    background: rgba(15, 23, 42, 0.72);
+    color: #94a3b8;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    transition: background 0.14s, color 0.14s, border-color 0.14s, transform 0.08s;
+  }
+  .p-pill:hover { color: #f8fafc; background: rgba(30, 41, 59, 0.92); }
+  .p-pill:active { transform: scale(0.95); }
+
+  .p-pill .p-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    flex: 0 0 6px;
+  }
+
+  .p-pill.active {
+    color: #ffffff;
+    background: rgba(30, 41, 59, 0.98);
+    border-color: var(--accent);
+    box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+  }
+
+  /* =========================================================================
+   * Centered Responsive SVG Stage
+   * ========================================================================= */
+  .stage-wrap {
+    flex: 1 1 auto;
+    min-height: 0;
+    width: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 2px 0;
+  }
+
+  svg#scene {
+    width: min(92vw, 66dvh, 640px);
+    height: min(88.5vw, 63.5dvh, 616px);
+    max-width: 100%;
+    max-height: 100%;
+    display: block;
+    overflow: visible;
+  }
+
+  /* =========================================================================
+   * Bottom Control Dock
+   * ========================================================================= */
+  .controls {
+    width: 100%;
+    max-width: 780px;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    padding: 9px 14px 10px;
+    backdrop-filter: blur(12px);
+    -webkit-backdrop-filter: blur(12px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+    z-index: 10;
+    transition: opacity 0.25s ease, transform 0.25s ease;
+  }
+
+  /* 5-Stage Interactive Timeline Scrubber */
+  .scrubber-wrap {
+    position: relative;
+    width: 100%;
+    padding: 2px 0 3px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+  }
+
+  .ticks-layer {
+    position: relative;
+    width: 100%;
+    height: 22px;
+  }
+
+  .tick-item {
+    position: absolute;
+    bottom: 0;
+    transform: translateX(-50%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 2px;
+    background: transparent;
+    border: none;
+    padding: 0 4px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+
+  .tick-label {
+    font-size: 9.5px;
+    font-weight: 600;
+    color: rgba(148, 163, 184, 0.72);
+    white-space: nowrap;
+    letter-spacing: 0.02em;
+    transition: color 0.15s ease;
+  }
+
+  .tick-bar {
+    width: 2px;
+    height: 6px;
+    background: rgba(148, 163, 184, 0.42);
+    border-radius: 1px;
+    transition: background 0.15s ease;
+  }
+
+  .tick-item:hover .tick-label { color: #f8fafc; }
+  .tick-item.passed .tick-label { color: #7dd3fc; }
+  .tick-item.passed .tick-bar { background: rgba(56, 189, 248, 0.95); }
+
+  input[type="range"]#scrubber {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 5px;
+    border-radius: 999px;
+    background: rgba(148, 163, 184, 0.22);
+    outline: none;
+    cursor: pointer;
+    margin: 0;
+  }
+
+  input[type="range"]#scrubber::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #38bdf8;
+    border: 2px solid #f8fafc;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+    cursor: pointer;
+  }
+
+  input[type="range"]#scrubber::-moz-range-thumb {
+    width: 15px;
+    height: 15px;
+    border-radius: 50%;
+    background: #38bdf8;
+    border: 2px solid #f8fafc;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+    cursor: pointer;
+  }
+
+  .btn-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .btn-group {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .speed-group {
+    display: inline-flex;
+    align-items: center;
+    background: rgba(15, 23, 42, 0.72);
+    border: 1px solid var(--border-strong);
+    border-radius: 8px;
+    padding: 2px;
+    gap: 2px;
+  }
+
+  .speed-btn {
+    height: 25px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--muted);
+    font-size: 11.5px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.12s, color 0.12s;
+  }
+  .speed-btn:hover { color: #f8fafc; }
+  .speed-btn.active {
+    background: rgba(56, 189, 248, 0.24);
+    color: #e0f2fe;
+  }
+
+  .btn {
+    height: 31px;
+    padding: 0 10px;
+    border-radius: 8px;
+    border: 1px solid var(--border-strong);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    transition: background 0.12s, border-color 0.12s, transform 0.08s;
+    white-space: nowrap;
+  }
+  .btn:hover { background: rgba(51, 65, 85, 0.94); }
+  .btn:active { transform: scale(0.97); }
+
+  .btn.primary {
+    background: linear-gradient(135deg, #0d9488, #0284c7);
+    border-color: #38bdf8;
+    color: #fff;
+  }
+
+  .btn.active {
+    background: rgba(29, 78, 216, 0.88);
+    border-color: #60a5fa;
+    color: #fff;
+  }
+
+  .time-readout {
+    font-size: 12px;
+    font-variant-numeric: tabular-nums;
+    color: var(--muted);
+    font-weight: 600;
+    min-width: 82px;
+    text-align: right;
+  }
+
+  /* =========================================================================
+   * Clean Recording Mode
+   * ========================================================================= */
+  .app.clean-mode .topbar,
+  .app.clean-mode .controls {
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+  }
+
+  .app.clean-mode svg#scene {
+    width: min(94vw, 90dvh, 780px);
+    height: min(90.5vw, 86.5dvh, 750px);
+  }
+
+  .clean-pills {
+    position: fixed;
+    right: max(14px, env(safe-area-inset-right));
+    bottom: max(16px, env(safe-area-inset-bottom));
+    display: none;
+    align-items: center;
+    gap: 6px;
+    z-index: 50;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.25s ease;
+  }
+
+  .app.clean-mode .clean-pills {
+    display: flex;
+  }
+
+  .app.clean-mode .clean-pills.visible {
+    opacity: 0.94;
+    pointer-events: auto;
+  }
+
+  .clean-pill {
+    height: 34px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid rgba(148, 163, 184, 0.42);
+    background: rgba(15, 23, 42, 0.82);
+    color: #f8fafc;
+    font-size: 12px;
+    font-weight: 600;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    cursor: pointer;
+  }
+  .clean-pill:hover { background: rgba(30, 41, 59, 0.95); }
+
+  @media (max-width: 720px) {
+    .nav-row { justify-content: center; padding: 6px 9px; }
+    .info-group { justify-content: center; }
+    .controls { padding: 8px 10px 9px; }
+    .btn { height: 29px; padding: 0 8px; font-size: 11.5px; }
+    .speed-btn { height: 23px; padding: 0 6px; font-size: 11px; }
+    .time-readout { display: none; }
+    .tick-label { font-size: 8.5px; }
+  }
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- Top Header & Piece Selector -->
+  <header class="topbar">
+    <div class="nav-row">
+      <div class="selector-group">
+        <button id="btnPrev" class="nav-btn" title="Previous Piece (←)" aria-label="Previous Piece">←</button>
+        <select id="pieceSelect" class="piece-select" aria-label="Select Piece 1 to 21"></select>
+        <button id="btnNext" class="nav-btn" title="Next Piece (→)" aria-label="Next Piece">→</button>
+      </div>
+      <div class="info-group">
+        <div class="info-badge">
+          <span class="info-dot" id="infoDot"></span>
+          <span class="seq-code" id="infoSeq">03254761</span>
+          <span class="info-sep">·</span>
+          <span id="infoCut">4 × 45° Rhombi</span>
+        </div>
+        <div class="stage-badge" id="stageBadge">1 · Unit Octagon</div>
+      </div>
+    </div>
+    <div class="pill-strip" id="pillStrip" role="tablist" aria-label="Quick-jump pieces 1 to 21"></div>
+  </header>
+
+  <!-- Centered Pure Inline SVG Stage -->
+  <main class="stage-wrap" id="stageWrap">
+    <svg id="scene" viewBox="-265 -255 530 510" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Pure vector animation of regular octagon dissections for Pieces 1 through 21">
+      <defs>
+        <!-- Subtle radial ambient glow behind the octagon -->
+        <radialGradient id="ambientGlow" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#38bdf8" stop-opacity="0.11" />
+          <stop offset="55%" stop-color="#1e3a8a" stop-opacity="0.045" />
+          <stop offset="100%" stop-color="#0b0f19" stop-opacity="0" />
+        </radialGradient>
+
+        <!-- Piece Gradients -->
+        <linearGradient id="grad-black" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#263142" />
+          <stop offset="50%" stop-color="#18202c" />
+          <stop offset="100%" stop-color="#111824" />
+        </linearGradient>
+        <linearGradient id="grad-red" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#dc4c4c" />
+          <stop offset="50%" stop-color="#c93838" />
+          <stop offset="100%" stop-color="#a62828" />
+        </linearGradient>
+        <linearGradient id="grad-blue" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#508fd1" />
+          <stop offset="50%" stop-color="#3b78b8" />
+          <stop offset="100%" stop-color="#2c619c" />
+        </linearGradient>
+        <linearGradient id="grad-pink" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f0bcd2" />
+          <stop offset="50%" stop-color="#e5a3be" />
+          <stop offset="100%" stop-color="#d98eab" />
+        </linearGradient>
+
+        <!-- Cut-Away Polygon Gradients -->
+        <linearGradient id="grad-cut-white" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f1efe9" />
+          <stop offset="100%" stop-color="#e7e5e0" />
+        </linearGradient>
+        <linearGradient id="grad-cut-yellow" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stop-color="#f2ca52" />
+          <stop offset="100%" stop-color="#e6b83c" />
+        </linearGradient>
+
+        <!-- Glow for laser-cut seams & closure pulse -->
+        <filter id="seamGlow" x="-45%" y="-45%" width="190%" height="190%">
+          <feGaussianBlur stdDeviation="4.8" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- Subtle glow for endpoint nodes & Stage 1 perimeter -->
+        <filter id="nodeGlow" x="-80%" y="-80%" width="260%" height="260%">
+          <feGaussianBlur stdDeviation="2.4" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+
+        <!-- Soft drop shadow for lifted polygons -->
+        <filter id="softShadow" x="-30%" y="-30%" width="160%" height="160%">
+          <feDropShadow dx="0" dy="3.8" stdDeviation="4.8" flood-color="#000000" flood-opacity="0.46" />
+        </filter>
+      </defs>
+
+      <!-- Ambient radial glow backdrop -->
+      <circle cx="0" cy="0" r="240" fill="url(#ambientGlow)" />
+
+      <!-- Subtle radial reference crosshair & concentric ring -->
+      <g id="bgGrid" opacity="0.18" stroke="#64748b" stroke-width="0.95" stroke-dasharray="5 7">
+        <line x1="-240" y1="0" x2="240" y2="0" />
+        <line x1="0" y1="-235" x2="0" y2="235" />
+        <circle cx="0" cy="0" r="146.33" fill="none" stroke-opacity="0.65" />
+        <circle cx="0" cy="0" r="2.6" fill="#64748b" stroke="none" />
+      </g>
+
+      <!-- Faint ghost reference of the original regular octagon -->
+      <polygon id="octGhost" fill="none" stroke="#64748b" stroke-width="1.8" stroke-dasharray="6 5" stroke-linejoin="round" opacity="0" />
+
+      <!-- Stage 1: Frosted Regular Unit Octagon + glowing perimeter + vertex dots -->
+      <g id="octStage1" opacity="1">
+        <polygon id="octFill" fill="rgba(125,211,252,0.08)" stroke="#7dd3fc" stroke-width="2.4" stroke-linejoin="round" filter="url(#nodeGlow)" />
+        <g id="octVertDots"></g>
+      </g>
+
+      <!-- Stage 4 & 5: Cut-Away Polygons (strictly NO detachment trail lines) -->
+      <g id="cutawayGroup" opacity="0" filter="url(#softShadow)"></g>
+
+      <!-- Stage 3+: Solidified Active Piece -->
+      <g id="pieceGroup" opacity="0" filter="url(#softShadow)">
+        <polygon id="piecePoly" stroke-width="2.4" stroke-linejoin="round" />
+        <polygon id="pieceRim" fill="none" stroke="rgba(255, 255, 255, 0.28)" stroke-width="1.0" stroke-linejoin="round" />
+      </g>
+
+      <!-- Stage 3: Expanding Glowing Closure Pulse -->
+      <polygon id="piecePulse" fill="none" stroke-width="4.4" stroke-linejoin="round" opacity="0" filter="url(#seamGlow)" />
+
+      <!-- Stage 4: Glowing Dashed Unit Regular Octagon Overlay -->
+      <polygon id="octOverlay" fill="none" stroke="#38bdf8" stroke-width="2.4" stroke-dasharray="8.5 5.5" stroke-linejoin="round" opacity="0" filter="url(#seamGlow)" />
+
+      <!-- Stage 4: Internal White/Amber Laser-Cut Seam Flash -->
+      <g id="cutSeams" opacity="0" filter="url(#seamGlow)"></g>
+
+      <!-- Stage 3: Faint Dashed Directional Glide Cues for Translating Edges -->
+      <g id="swapCues" opacity="0" stroke-dasharray="4.5 4.5" stroke-linecap="round"></g>
+
+      <!-- Stage 2–3: 8 Tracked Unit Edges (pure 0°-rotation parallel translation) -->
+      <g id="edgesGroup"></g>
+    </svg>
+  </main>
+
+  <!-- Bottom Control Dock -->
+  <section class="controls" id="controls">
+    <div class="scrubber-wrap">
+      <div class="ticks-layer" id="ticksLayer"></div>
+      <input type="range" id="scrubber" min="0" max="10.0" step="0.01" value="0" aria-label="Animation timeline" />
+    </div>
+    <div class="btn-row">
+      <div class="btn-group">
+        <button id="btnPlay" class="btn primary" title="Play / Pause (Space)">⏸ Pause</button>
+        <button id="btnReplay" class="btn" title="Restart from 0.0s (R)">↺ Replay</button>
+        <div class="speed-group" role="group" aria-label="Playback speed">
+          <button type="button" class="speed-btn" data-speed="0.5">0.5×</button>
+          <button type="button" class="speed-btn active" data-speed="1">1×</button>
+          <button type="button" class="speed-btn" data-speed="1.5">1.5×</button>
+        </div>
+        <button id="btnMode" class="btn active" title="Toggle Loop One vs Auto-Next (1→21)">🔁 Loop One</button>
+      </div>
+      <div class="btn-group">
+        <span class="time-readout" id="timeReadout">0.00s / 10.0s</span>
+        <button id="btnClean" class="btn" title="Clean Mode for screen recording (C / Esc)">🎥 Clean</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Clean Mode Auto-Fading Mini-Controls -->
+  <div class="clean-pills" id="cleanPills">
+    <button id="cleanPrevBtn" class="clean-pill" title="Previous Piece (←)">◀</button>
+    <button id="cleanReplayBtn" class="clean-pill" title="Replay (R)">↺ Replay</button>
+    <button id="cleanNextBtn" class="clean-pill" title="Next Piece (→)">▶</button>
+    <button id="cleanExitBtn" class="clean-pill" title="Exit Clean Mode (Esc / C / Double-tap)">✕ Exit</button>
+  </div>
+</div>
+
+<script>
+"use strict";
+
+/* ============================================================================
+ * 1. EXACT GEOMETRY CONSTANTS & UNIT REGULAR OCTAGON
+ * ========================================================================== */
+const R2 = Math.SQRT2;
+const S  = R2 / 2;
+const SCALE = 112;
+
+const EV = [
+  [ 1,  0], // 0: 0°
+  [ S,  S], // 1: 45°
+  [ 0,  1], // 2: 90°
+  [-S,  S], // 3: 135°
+  [-1,  0], // 4: 180°
+  [-S, -S], // 5: 225°
+  [ 0, -1], // 6: 270°
+  [ S, -S]  // 7: 315°
+];
+
+/**
+ * Generates 8 [x, y] vertices from a direction sequence string and start vertex.
+ */
+function getPts(seq, start) {
+  const pts = [[start[0], start[1]]];
+  for (let i = 0; i < seq.length - 1; i++) {
+    const d = Number(seq[i]);
+    const prev = pts[pts.length - 1];
+    pts.push([prev[0] + EV[d][0], prev[1] + EV[d][1]]);
+  }
+  return pts;
+}
+
+// Unit Regular Octagon vertices o[0]..o[7]
+const o = getPts("01234567", [-0.5, -0.5 - S]);
+
+// Color palettes for pieces & translating edges
+const PIECE_STYLES = {
+  black: { fill: "url(#grad-black)", stroke: "#64748b", pulse: "#94a3b8", dot: "#64748b" },
+  red:   { fill: "url(#grad-red)",   stroke: "#691919", pulse: "#f87171", dot: "#dc4c4c" },
+  blue:  { fill: "url(#grad-blue)",  stroke: "#1c3f66", pulse: "#60a5fa", dot: "#3b78b8" },
+  pink:  { fill: "url(#grad-pink)",  stroke: "#8c4a67", pulse: "#f472b6", dot: "#e5a3be" }
+};
+
+const TRANSLATE_PALETTE = [
+  "#fb7185", "#fbbf24", "#38bdf8", "#34d399",
+  "#a78bfa", "#f472b6", "#facc15", "#2dd4bf"
+];
+
+/* ============================================================================
+ * 2. ALL 21 VERIFIED PIECE DEFINITIONS
+ * ========================================================================== */
+const PIECES = [
+  {
+    id: 1, name: "4-Pt Star", displaySeq: "03254761", animSeq: "03254761", start: [S - 0.5, -0.5], color: "black", cutDesc: "4 × 45° Rhombi",
+    cutaways: (v) => [
+      { type: "white", pts: [o[0], o[1], o[2], v[0]] },
+      { type: "white", pts: [o[2], o[3], o[4], v[2]] },
+      { type: "white", pts: [o[4], o[5], o[6], v[4]] },
+      { type: "white", pts: [o[6], o[7], o[0], v[6]] }
+    ],
+    seams: (v) => [[v[7], v[0], v[1]], [v[1], v[2], v[3]], [v[3], v[4], v[5]], [v[5], v[6], v[7]]]
+  },
+  {
+    id: 2, name: "Twin Offset", displaySeq: "01324576", animSeq: "01324576", start: o[0], color: "red", cutDesc: "2 × 45° Rhombi",
+    cutaways: (v) => [
+      { type: "white", pts: [o[2], o[3], o[4], v[3]] },
+      { type: "white", pts: [o[6], o[7], o[0], v[7]] }
+    ],
+    seams: (v) => [[v[2], v[3], v[4]], [v[6], v[7], v[0]]]
+  },
+  {
+    id: 3, name: "Windmill", displaySeq: "01436572", animSeq: "01436572", start: [-0.5, 0.5 - S], color: "black", cutDesc: "1 × Bevel Shoe + 2 × 45° Rhombi",
+    cutaways: (v) => [
+      { type: "yellow", pts: [o[0], o[1], o[2], o[3], v[1], v[0]] },
+      { type: "white",  pts: [o[3], o[4], o[5], v[3]] },
+      { type: "white",  pts: [o[5], o[6], o[7], v[5]] }
+    ],
+    seams: (v) => [[v[7], v[0], v[1], v[2]], [v[2], v[3], v[4]], [v[4], v[5], v[6]]]
+  },
+  {
+    id: 4, name: "C-Notch", displaySeq: "01235746", animSeq: "01235746", start: o[0], color: "blue", cutDesc: "1 × Chevron Hex + 1 × 45° Rhombus",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[6], o[7], o[0], v[7]] },
+      { type: "yellow", pts: [o[4], o[5], o[6], v[7], v[6], v[5]] }
+    ],
+    seams: (v) => [[v[4], v[5], v[6], v[7], v[0]], [o[6], v[7]]]
+  },
+  {
+    id: 5, name: "Big Bite", displaySeq: "01234576", animSeq: "01234576", start: o[0], color: "pink", cutDesc: "1 × 45° Rhombus",
+    cutaways: (v) => [
+      { type: "white", pts: [o[6], o[7], o[0], v[7]] }
+    ],
+    seams: (v) => [[v[6], v[7], v[0]]]
+  },
+  {
+    id: 6, name: "Spiked Oct", displaySeq: "01235476", animSeq: "01235476", start: o[0], color: "red", cutDesc: "2 × 45° Rhombi",
+    cutaways: (v) => [
+      { type: "white", pts: [o[4], o[5], o[6], v[5]] },
+      { type: "white", pts: [o[6], o[7], o[0], v[7]] }
+    ],
+    seams: (v) => [[v[4], v[5], v[6]], [v[6], v[7], v[0]]]
+  },
+  {
+    id: 7, name: "Crown Peak", displaySeq: "01325476", animSeq: "01325476", start: o[0], color: "blue", cutDesc: "3 × 45° Rhombi",
+    cutaways: (v) => [
+      { type: "white", pts: [o[2], o[3], o[4], v[3]] },
+      { type: "white", pts: [o[4], o[5], o[6], v[5]] },
+      { type: "white", pts: [o[6], o[7], o[0], v[7]] }
+    ],
+    seams: (v) => [[v[2], v[3], v[4]], [v[4], v[5], v[6]], [v[6], v[7], v[0]]]
+  },
+  {
+    id: 8, name: "Crescent", displaySeq: "01234765", animSeq: "01234765", start: o[0], color: "blue", cutDesc: "1 × Long Hex 6-gon (50/50 Split)",
+    cutaways: (v) => [
+      { type: "yellow", pts: [o[5], o[6], o[7], o[0], v[7], v[6]] }
+    ],
+    seams: (v) => [[v[5], v[6], v[7], v[0]]]
+  },
+  {
+    id: 9, name: "Shield Notch", displaySeq: "01234675", animSeq: "01234675", start: o[0], color: "pink", cutDesc: "1 × Bevel Shoe 6-gon",
+    cutaways: (v) => [
+      { type: "yellow", pts: [o[5], o[6], o[7], o[0], v[7], v[6]] }
+    ],
+    seams: (v) => [[v[5], v[6], v[7], v[0]]]
+  },
+  {
+    id: 10, name: "S-Zigzag", displaySeq: "01324675", animSeq: "01324675", start: o[0], color: "blue", cutDesc: "1 × 45° Rhombus + 1 × Bevel Shoe",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[2], o[3], o[4], v[3]] },
+      { type: "yellow", pts: [o[5], o[6], o[7], o[0], v[7], v[6]] }
+    ],
+    seams: (v) => [[v[2], v[3], v[4]], [v[5], v[6], v[7], v[0]]]
+  },
+  {
+    id: 11, name: "Swan Hook", displaySeq: "01324765", animSeq: "01324765", start: o[0], color: "black", cutDesc: "1 × 45° Rhombus + 1 × Long Hex",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[2], o[3], o[4], v[3]] },
+      { type: "yellow", pts: [o[5], o[6], o[7], o[0], v[7], v[6]] }
+    ],
+    seams: (v) => [[v[2], v[3], v[4]], [v[5], v[6], v[7], v[0]]]
+  },
+  {
+    id: 12, name: "Hammerhead", displaySeq: "01243576", animSeq: "01243576", start: o[0], color: "red", cutDesc: "2 × 45° Rhombi",
+    cutaways: (v) => [
+      { type: "white", pts: [o[3], o[4], o[5], v[4]] },
+      { type: "white", pts: [o[6], o[7], o[0], v[7]] }
+    ],
+    seams: (v) => [[v[3], v[4], v[5]], [v[6], v[7], v[0]]]
+  },
+  {
+    id: 13, name: "Flag Wing", displaySeq: "01243675", animSeq: "01243675", start: o[0], color: "blue", cutDesc: "1 × 45° Rhombus + 1 × Bevel Shoe",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[3], o[4], o[5], v[4]] },
+      { type: "yellow", pts: [o[5], o[6], o[7], o[0], v[7], v[6]] }
+    ],
+    seams: (v) => [[v[3], v[4], v[5]], [v[5], v[6], v[7], v[0]]]
+  },
+  {
+    id: 14, name: "Swallowtail", displaySeq: "01236475", animSeq: "01236475", start: o[0], color: "pink", cutDesc: "1 × Unit Square + 1 × Bevel Shoe",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[4], o[5], v[6], v[5]] },
+      { type: "yellow", pts: [o[5], o[6], o[7], o[0], v[7], v[6]] }
+    ],
+    seams: (v) => [[v[4], v[5], v[6], v[7], v[0]], [o[5], v[6]]]
+  },
+  {
+    id: 15, name: "Z-Ribbon", displaySeq: "01724536", animSeq: "01724536", start: o[7], color: "black", cutDesc: "2 × Bevel Shoe 6-gons",
+    cutaways: (v) => [
+      { type: "yellow", pts: [o[7], o[0], o[1], o[2], v[2], v[1]] },
+      { type: "yellow", pts: [o[3], o[4], o[5], o[6], v[6], v[5]] }
+    ],
+    seams: (v) => [[v[0], v[1], v[2], v[3]], [v[4], v[5], v[6], v[7]]]
+  },
+  {
+    id: 16, name: "Sailboat", displaySeq: "01325746", animSeq: "01325746", start: o[0], color: "black", cutDesc: "2 × 45° Rhombi + 1 × Chevron Hex",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[2], o[3], o[4], v[3]] },
+      { type: "white",  pts: [o[6], o[7], o[0], v[7]] },
+      { type: "yellow", pts: [o[4], o[5], o[6], v[7], v[6], v[5]] }
+    ],
+    seams: (v) => [[v[2], v[3], v[4]], [v[4], v[5], v[6], v[7], v[0]], [o[6], v[7]]]
+  },
+  {
+    id: 17, name: "Hourglass", displaySeq: "01324756", animSeq: "01324756", start: o[0], color: "blue", cutDesc: "1 × 45° Rhombus + 1 × Bevel Shoe",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[2], o[3], o[4], v[3]] },
+      { type: "yellow", pts: [o[5], o[6], o[7], o[0], v[7], v[6]] }
+    ],
+    seams: (v) => [[v[2], v[3], v[4]], [v[5], v[6], v[7], v[0]]]
+  },
+  {
+    id: 18, name: "U-Cradle", displaySeq: "01247536", animSeq: "01247536", start: o[7], color: "black", cutDesc: "1 × Rot. Square + 1 × Rhombus + 1 × Bevel Shoe",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[5], o[6], v[6], v[5]] },
+      { type: "white",  pts: [o[7], o[0], o[1], v[1]] },
+      { type: "yellow", pts: [o[1], o[2], o[3], o[4], v[2], v[1]] }
+    ],
+    seams: (v) => [[v[0], v[1], v[2], v[3]], [v[4], v[5], v[6], v[7]], [o[1], v[1]]]
+  },
+  {
+    id: 19, name: "Trident Fork", displaySeq: "02136475", animSeq: "02136475", start: o[0], color: "black", cutDesc: "1 × Rhombus + 1 × Square + 1 × Bevel Shoe",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[1], o[2], o[3], v[2]] },
+      { type: "white",  pts: [o[4], o[5], v[6], v[5]] },
+      { type: "yellow", pts: [o[5], o[6], o[7], o[0], v[7], v[6]] }
+    ],
+    seams: (v) => [[v[1], v[2], v[3]], [v[4], v[5], v[6], v[7], v[0]], [o[5], v[6]]]
+  },
+  {
+    id: 20, name: "Dart Arrow", displaySeq: "03257461", animSeq: "03257461", start: [S - 0.5, -0.5], color: "pink", cutDesc: "3 × 45° Rhombi + 1 × Chevron Hex",
+    cutaways: (v) => [
+      { type: "white",  pts: [o[0], o[1], o[2], v[0]] },
+      { type: "white",  pts: [o[2], o[3], o[4], v[2]] },
+      { type: "white",  pts: [o[6], o[7], o[0], v[6]] },
+      { type: "yellow", pts: [o[4], o[5], o[6], v[6], v[5], v[4]] }
+    ],
+    seams: (v) => [[v[7], v[0], v[1]], [v[1], v[2], v[3]], [v[3], v[4], v[5], v[6], v[7]], [o[6], v[6]]]
+  },
+  {
+    id: 21, name: "Anvil Split", displaySeq: "01675342", animSeq: "60713254", start: o[6], color: "blue", cutDesc: "3 × 45° Rhombi",
+    cutaways: (v) => [
+      { type: "white", pts: [o[7], o[0], o[1], v[2]] },
+      { type: "white", pts: [o[2], o[3], o[4], v[5]] },
+      { type: "white", pts: [o[4], o[5], o[6], v[7]] }
+    ],
+    seams: (v) => [[v[1], v[2], v[3]], [v[4], v[5], v[6]], [v[6], v[7], v[0]]]
+  }
+];
+
+/* ============================================================================
+ * 3. SVG HELPERS & STATIC STAGE SETUP
+ * ========================================================================== */
+const SVG_NS = "http://www.w3.org/2000/svg";
+function svgEl(tag, attrs) {
+  const el = document.createElementNS(SVG_NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) el.setAttribute(k, String(v));
+  return el;
+}
+
+function ptsAttrScaled(verts) {
+  return verts.map(([x, y]) => `${(x * SCALE).toFixed(2)},${(y * SCALE).toFixed(2)}`).join(" ");
+}
+
+const octStage1    = document.getElementById("octStage1");
+const octFill      = document.getElementById("octFill");
+const octVertDots  = document.getElementById("octVertDots");
+const octGhost     = document.getElementById("octGhost");
+const octOverlay   = document.getElementById("octOverlay");
+const cutawayGroup = document.getElementById("cutawayGroup");
+const pieceGroup   = document.getElementById("pieceGroup");
+const piecePoly    = document.getElementById("piecePoly");
+const pieceRim     = document.getElementById("pieceRim");
+const piecePulse   = document.getElementById("piecePulse");
+const cutSeams     = document.getElementById("cutSeams");
+const swapCues     = document.getElementById("swapCues");
+const edgesGroup   = document.getElementById("edgesGroup");
+
+// Static regular octagon polygons & vertex dots
+const octPtsStr = ptsAttrScaled(o);
+octFill.setAttribute("points", octPtsStr);
+octGhost.setAttribute("points", octPtsStr);
+octOverlay.setAttribute("points", octPtsStr);
+
+for (const [vx, vy] of o) {
+  octVertDots.appendChild(svgEl("circle", {
+    cx: (vx * SCALE).toFixed(2),
+    cy: (vy * SCALE).toFixed(2),
+    r: "3.1",
+    fill: "#f8fafc",
+    stroke: "#7dd3fc",
+    "stroke-width": "1.2"
+  }));
+}
+
+// Persistent 8 tracked edge SVG nodes (updated per piece)
+const edgeEls = [];
+for (let d = 0; d < 8; d++) {
+  const x1 = o[d][0] * SCALE;
+  const y1 = o[d][1] * SCALE;
+  const x2 = o[(d + 1) % 8][0] * SCALE;
+  const y2 = o[(d + 1) % 8][1] * SCALE;
+
+  const g = svgEl("g", {});
+  const line = svgEl("line", {
+    x1: x1.toFixed(2), y1: y1.toFixed(2),
+    x2: x2.toFixed(2), y2: y2.toFixed(2),
+    stroke: "#7dd3fc",
+    "stroke-width": "3.8",
+    "stroke-linecap": "round"
+  });
+  const n1 = svgEl("circle", {
+    cx: x1.toFixed(2), cy: y1.toFixed(2), r: "3.2",
+    fill: "#f8fafc", stroke: "#7dd3fc", "stroke-width": "1.25",
+    filter: "url(#nodeGlow)"
+  });
+  const n2 = svgEl("circle", {
+    cx: x2.toFixed(2), cy: y2.toFixed(2), r: "3.2",
+    fill: "#f8fafc", stroke: "#7dd3fc", "stroke-width": "1.25",
+    filter: "url(#nodeGlow)"
+  });
+  g.appendChild(line);
+  g.appendChild(n1);
+  g.appendChild(n2);
+  edgesGroup.appendChild(g);
+  edgeEls.push({ g, line, n1, n2 });
+}
+
+/* ============================================================================
+ * 4. DYNAMIC PIECE LOADER (COMPUTES EXACT PARALLEL TRANSLATIONS & CUT-AWAYS)
+ * ========================================================================== */
+const SPREAD_DIST = 42;
+const DETACH_DIST = 48;
+
+let activeIndex = 0;
+let activeData = null;
+
+function buildPieceData(piece) {
+  const v = getPts(piece.animSeq, piece.start);
+  const style = PIECE_STYLES[piece.color];
+
+  // Match each direction d (0..7) 1-to-1 between octagon edge and piece edge
+  let colorIdx = 0;
+  const edges = [];
+  for (let d = 0; d < 8; d++) {
+    const oStart = o[d];
+    const oEnd   = o[(d + 1) % 8];
+    const pIdx   = piece.animSeq.indexOf(String(d));
+    const pStart = v[pIdx];
+
+    // Outward normal for clockwise octagon in SVG (+x right, +y down)
+    const nx = EV[d][1];
+    const ny = -EV[d][0];
+
+    const dxUnit = pStart[0] - oStart[0];
+    const dyUnit = pStart[1] - oStart[1];
+    const isAnchor = Math.hypot(dxUnit, dyUnit) < 1e-5;
+    const edgeColor = isAnchor ? "#7dd3fc" : TRANSLATE_PALETTE[colorIdx++ % TRANSLATE_PALETTE.length];
+
+    edges.push({
+      d,
+      x1: oStart[0] * SCALE,
+      y1: oStart[1] * SCALE,
+      x2: oEnd[0] * SCALE,
+      y2: oEnd[1] * SCALE,
+      spreadDx: nx * SPREAD_DIST,
+      spreadDy: ny * SPREAD_DIST,
+      targetDx: dxUnit * SCALE,
+      targetDy: dyUnit * SCALE,
+      isAnchor,
+      color: edgeColor
+    });
+  }
+
+  // Cut-away polygons with normalized centroid detachment vectors (48px outward)
+  const rawCutaways = piece.cutaways(v);
+  const cutaways = rawCutaways.map((cw) => {
+    let cx = 0, cy = 0;
+    for (const [px, py] of cw.pts) { cx += px; cy += py; }
+    cx /= cw.pts.length;
+    cy /= cw.pts.length;
+    const len = Math.hypot(cx, cy) || 1;
+    return {
+      type: cw.type,
+      pts: cw.pts,
+      dx: (cx / len) * DETACH_DIST,
+      dy: (cy / len) * DETACH_DIST
+    };
+  });
+
+  const seams = piece.seams(v);
+  return { piece, v, style, edges, cutaways, seams };
+}
+
+function mountPiece(index, resetTime = true) {
+  activeIndex = (index + PIECES.length) % PIECES.length;
+  activeData = buildPieceData(PIECES[activeIndex]);
+  const { piece, v, style, edges, cutaways, seams } = activeData;
+
+  // Update Header UI
+  pieceSelect.value = String(activeIndex);
+  infoDot.style.background = style.dot;
+  infoDot.style.boxShadow = `0 0 8px ${style.dot}`;
+  infoSeq.textContent = piece.displaySeq;
+  infoCut.textContent = piece.cutDesc;
+
+  pillButtons.forEach((btn, idx) => {
+    const isActive = idx === activeIndex;
+    btn.classList.toggle("active", isActive);
+    btn.setAttribute("aria-selected", String(isActive));
+    if (isActive) {
+      btn.scrollIntoView({ behavior: "smooth", inline: "center", block: "nearest" });
+    }
+  });
+
+  // Update Solidified Piece Polygon & Pulse
+  const pStr = ptsAttrScaled(v);
+  piecePoly.setAttribute("points", pStr);
+  piecePoly.setAttribute("fill", style.fill);
+  piecePoly.setAttribute("stroke", style.stroke);
+  pieceRim.setAttribute("points", pStr);
+  piecePulse.setAttribute("points", pStr);
+  piecePulse.setAttribute("stroke", style.pulse);
+
+  // Rebuild Directional Glide Cues (only for translating edges)
+  swapCues.innerHTML = "";
+  for (const e of edges) {
+    if (e.isAnchor) continue;
+    const mx0 = 0.5 * (e.x1 + e.x2) + e.spreadDx;
+    const my0 = 0.5 * (e.y1 + e.y2) + e.spreadDy;
+    const mx1 = 0.5 * (e.x1 + e.x2) + e.targetDx;
+    const my1 = 0.5 * (e.y1 + e.y2) + e.targetDy;
+    swapCues.appendChild(svgEl("line", {
+      x1: mx0.toFixed(2), y1: my0.toFixed(2),
+      x2: mx1.toFixed(2), y2: my1.toFixed(2),
+      stroke: e.color,
+      "stroke-width": "1.75",
+      opacity: "0.7"
+    }));
+  }
+
+  // Rebuild Cut-Away Polygons (strictly NO detachment trail lines)
+  cutawayGroup.innerHTML = "";
+  activeData.cutawayEls = cutaways.map((cw) => {
+    const g = svgEl("g", {});
+    const isYellow = cw.type === "yellow";
+    const poly = svgEl("polygon", {
+      points: ptsAttrScaled(cw.pts),
+      fill: isYellow ? "url(#grad-cut-yellow)" : "url(#grad-cut-white)",
+      stroke: isYellow ? "#a17a1a" : "#a8a29e",
+      "stroke-width": "2.0",
+      "stroke-linejoin": "round"
+    });
+    g.appendChild(poly);
+    if (isYellow) {
+      g.appendChild(svgEl("polygon", {
+        points: ptsAttrScaled(cw.pts),
+        fill: "none",
+        stroke: "rgba(254, 249, 195, 0.32)",
+        "stroke-width": "0.95",
+        "stroke-linejoin": "round"
+      }));
+    }
+    cutawayGroup.appendChild(g);
+    return g;
+  });
+
+  // Rebuild Internal White/Amber Laser-Cut Seam Polylines
+  cutSeams.innerHTML = "";
+  for (const pts of seams) {
+    const sStr = ptsAttrScaled(pts);
+    cutSeams.appendChild(svgEl("polyline", {
+      points: sStr,
+      fill: "none",
+      stroke: "#fbbf24",
+      "stroke-width": "5.4",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round"
+    }));
+    cutSeams.appendChild(svgEl("polyline", {
+      points: sStr,
+      fill: "none",
+      stroke: "#ffffff",
+      "stroke-width": "2.2",
+      "stroke-linecap": "round",
+      "stroke-linejoin": "round"
+    }));
+  }
+
+  // Adjust edge stroke widths for anchor vs translating
+  for (let i = 0; i < 8; i++) {
+    const e = edges[i];
+    const el = edgeEls[i];
+    el.line.setAttribute("stroke-width", e.isAnchor ? "3.4" : "4.2");
+    el.n1.setAttribute("r", e.isAnchor ? "2.8" : "3.4");
+    el.n2.setAttribute("r", e.isAnchor ? "2.8" : "3.4");
+  }
+
+  if (resetTime) {
+    curTime = 0;
+  }
+  renderAt(curTime);
+}
+
+/* ============================================================================
+ * 5. EASING & 5-STAGE TIMELINE (10.0 SECONDS TOTAL)
+ * ========================================================================== */
+const TOTAL_DURATION = 10.0;
+
+const STAGES = [
+  { t: 0.0, short: "Octagon",    badge: "1 · Unit Octagon" },
+  { t: 1.2, short: "Spread",     badge: "2 · Edges Spread" },
+  { t: 2.6, short: "Reassemble", badge: "3 · Parallel Reassembly" },
+  { t: 5.2, short: "Overlay",    badge: "4 · Overlay & Laser Cut" },
+  { t: 6.8, short: "Detach",     badge: "5 · Cut-Aways Detach" }
+];
+
+function clamp01(x) { return x < 0 ? 0 : (x > 1 ? 1 : x); }
+function easeInOutCubic(x) {
+  const t = clamp01(x);
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+function easeOutCubic(x) {
+  const t = clamp01(x);
+  return 1 - Math.pow(1 - t, 3);
+}
+function segT(t, t0, t1) {
+  return clamp01((t - t0) / (t1 - t0));
+}
+
+function lerpHexColor(hexA, hexB, f) {
+  const p = clamp01(f);
+  const aR = parseInt(hexA.slice(1, 3), 16), aG = parseInt(hexA.slice(3, 5), 16), aB = parseInt(hexA.slice(5, 7), 16);
+  const bR = parseInt(hexB.slice(1, 3), 16), bG = parseInt(hexB.slice(3, 5), 16), bB = parseInt(hexB.slice(5, 7), 16);
+  const r = Math.round(aR + (bR - aR) * p).toString(16).padStart(2, "0");
+  const g = Math.round(aG + (bG - aG) * p).toString(16).padStart(2, "0");
+  const b = Math.round(aB + (bB - aB) * p).toString(16).padStart(2, "0");
+  return `#${r}${g}${b}`;
+}
+
+/* ============================================================================
+ * 6. FRAME RENDERER AT TIME t (0.0 .. 10.0s)
+ * ========================================================================== */
+const stageBadge  = document.getElementById("stageBadge");
+const scrubber    = document.getElementById("scrubber");
+const timeReadout = document.getElementById("timeReadout");
+const ticksLayer  = document.getElementById("ticksLayer");
+
+const tickEls = STAGES.map((st) => {
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "tick-item";
+  btn.style.left = ((st.t / TOTAL_DURATION) * 100).toFixed(2) + "%";
+  btn.title = `Jump to ${st.badge}`;
+  btn.innerHTML = `<span class="tick-label">${st.short}</span><span class="tick-bar"></span>`;
+  btn.addEventListener("click", () => {
+    curTime = st.t;
+    renderAt(curTime);
+  });
+  ticksLayer.appendChild(btn);
+  return { t: st.t, el: btn };
+});
+
+function renderAt(t) {
+  if (!activeData) return;
+  const { edges, cutaways, cutawayEls } = activeData;
+
+  // Update stage badge & timeline ticks
+  let curStage = STAGES[0];
+  for (let i = 0; i < STAGES.length; i++) {
+    if (t >= STAGES[i].t) curStage = STAGES[i];
+    tickEls[i].el.classList.toggle("passed", t >= tickEls[i].t);
+  }
+  if (stageBadge.textContent !== curStage.badge) {
+    stageBadge.textContent = curStage.badge;
+  }
+
+  // Stage 1 (0.0–1.2s): Frosted Regular Octagon sits centered; fades out [1.2..1.75]
+  const octStage1Op = 1 - easeOutCubic(segT(t, 1.2, 1.75));
+  octStage1.setAttribute("opacity", octStage1Op.toFixed(4));
+
+  // Stage 2 (1.2–2.6s) & Stage 3 (2.6–5.2s): 8 Tracked Unit Edges
+  const edgesIn  = easeOutCubic(segT(t, 1.05, 1.32));
+  const edgesOut = 1 - easeInOutCubic(segT(t, 4.75, 5.2));
+  const nodeOut  = 1 - easeOutCubic(segT(t, 4.6, 5.0));
+  edgesGroup.setAttribute("opacity", (edgesIn * edgesOut).toFixed(4));
+
+  // Smooth color transition for translating edges during Stage 2
+  const colorShift = easeInOutCubic(segT(t, 1.35, 2.35));
+
+  // Faint dashed directional glide cues appear during Stage 3
+  const cueIn  = easeOutCubic(segT(t, 2.45, 2.85));
+  const cueOut = 1 - easeInOutCubic(segT(t, 4.2, 4.75));
+  swapCues.setAttribute("opacity", (cueIn * cueOut * 0.85).toFixed(4));
+
+  for (let i = 0; i < 8; i++) {
+    const e = edges[i];
+    const el = edgeEls[i];
+
+    const spreadStagger = (i % 4) * 0.03;
+    const pSpread = easeInOutCubic(segT(t, 1.2 + spreadStagger, 2.45 + spreadStagger));
+
+    const reasmStart = e.isAnchor ? 2.6 : 2.68;
+    const reasmEnd   = e.isAnchor ? 4.4 : 4.82;
+    const pReasm = easeInOutCubic(segT(t, reasmStart, reasmEnd));
+
+    const dx = e.spreadDx * pSpread + (e.targetDx - e.spreadDx) * pReasm;
+    const dy = e.spreadDy * pSpread + (e.targetDy - e.spreadDy) * pReasm;
+
+    const strokeCol = e.isAnchor ? "#7dd3fc" : lerpHexColor("#7dd3fc", e.color, colorShift);
+    el.line.setAttribute("stroke", strokeCol);
+    el.n1.setAttribute("stroke", strokeCol);
+    el.n2.setAttribute("stroke", strokeCol);
+
+    el.g.setAttribute("transform", `translate(${dx.toFixed(2)} ${dy.toFixed(2)})`);
+    el.n1.setAttribute("opacity", nodeOut.toFixed(4));
+    el.n2.setAttribute("opacity", nodeOut.toFixed(4));
+  }
+
+  // Stage 3 Closure (~4.7–5.2s): Piece solidifies with expanding glowing closure pulse
+  const pieceOp = easeInOutCubic(segT(t, 4.68, 5.18));
+  pieceGroup.setAttribute("opacity", pieceOp.toFixed(4));
+
+  const pPulse = segT(t, 4.82, 5.45);
+  const pulseIn  = easeOutCubic(segT(t, 4.82, 5.05));
+  const pulseOut = 1 - easeInOutCubic(segT(t, 5.05, 5.45));
+  const pulseScale = 1 + 0.036 * easeOutCubic(pPulse);
+  piecePulse.setAttribute("opacity", (pulseIn * pulseOut * 0.92).toFixed(4));
+  piecePulse.setAttribute("transform", `scale(${pulseScale.toFixed(5)})`);
+
+  // Stage 4 (5.2–6.8s): Glowing dashed octagon overlay fades in, dims to faint ghost in Stage 5
+  const overlayIn = easeInOutCubic(segT(t, 5.2, 5.8));
+  const overlayToGhost = easeInOutCubic(segT(t, 6.85, 7.6));
+  octOverlay.setAttribute("opacity", (overlayIn * (1 - overlayToGhost)).toFixed(4));
+  octGhost.setAttribute("opacity", (overlayToGhost * 0.4).toFixed(4));
+
+  // Stage 4: Cut-away polygons fade in flush inside cavities [5.65..6.3]
+  const cutawayOp = easeInOutCubic(segT(t, 5.65, 6.3));
+  cutawayGroup.setAttribute("opacity", cutawayOp.toFixed(4));
+
+  // Stage 4: White/amber laser-cut seam flash [6.15..6.95]
+  const seamIn  = easeOutCubic(segT(t, 6.15, 6.45));
+  const seamOut = 1 - easeInOutCubic(segT(t, 6.58, 7.0));
+  cutSeams.setAttribute("opacity", (seamIn * seamOut).toFixed(4));
+
+  // Stage 5 (6.8–10.0s): Cut-away polygons glide cleanly outward by 48px (NO trails)
+  const pExplode = easeInOutCubic(segT(t, 6.85, 8.65));
+  for (let i = 0; i < cutaways.length; i++) {
+    const cw = cutaways[i];
+    cutawayEls[i].setAttribute(
+      "transform",
+      `translate(${(cw.dx * pExplode).toFixed(2)} ${(cw.dy * pExplode).toFixed(2)})`
+    );
+  }
+
+  // Update scrubber & time readout
+  scrubber.value = t.toFixed(2);
+  timeReadout.textContent = `${t.toFixed(2)}s / ${TOTAL_DURATION.toFixed(1)}s`;
+}
+
+/* ============================================================================
+ * 7. UI POPULATION, PLAYBACK LOOP & CLEAN MODE
+ * ========================================================================== */
+const appEl          = document.getElementById("app");
+const stageWrap      = document.getElementById("stageWrap");
+const pieceSelect    = document.getElementById("pieceSelect");
+const pillStrip      = document.getElementById("pillStrip");
+const infoDot        = document.getElementById("infoDot");
+const infoSeq        = document.getElementById("infoSeq");
+const infoCut        = document.getElementById("infoCut");
+const btnPrev        = document.getElementById("btnPrev");
+const btnNext        = document.getElementById("btnNext");
+const btnPlay        = document.getElementById("btnPlay");
+const btnReplay      = document.getElementById("btnReplay");
+const speedBtns      = Array.from(document.querySelectorAll(".speed-btn"));
+const btnMode        = document.getElementById("btnMode");
+const btnClean       = document.getElementById("btnClean");
+const cleanPills     = document.getElementById("cleanPills");
+const cleanPrevBtn   = document.getElementById("cleanPrevBtn");
+const cleanReplayBtn = document.getElementById("cleanReplayBtn");
+const cleanNextBtn   = document.getElementById("cleanNextBtn");
+const cleanExitBtn   = document.getElementById("cleanExitBtn");
+
+// Populate dropdown & quick-jump pill strip (1–21)
+const pillButtons = PIECES.map((p, idx) => {
+  const opt = document.createElement("option");
+  opt.value = String(idx);
+  opt.textContent = `#${p.id} — ${p.name}`;
+  pieceSelect.appendChild(opt);
+
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.className = "p-pill";
+  btn.setAttribute("role", "tab");
+  btn.title = `#${p.id} — ${p.name} (${p.displaySeq})`;
+  btn.innerHTML = `<span class="p-dot" style="background:${PIECE_STYLES[p.color].dot}"></span><span>${p.id}</span>`;
+  btn.addEventListener("click", () => {
+    mountPiece(idx, true);
+    playing = true;
+    updatePlayButton();
+  });
+  pillStrip.appendChild(btn);
+  return btn;
+});
+
+let playing = true;
+let autoNext = false; // false = Loop One, true = Auto-Next (1 -> 21)
+let speed = 1;
+let curTime = 0;
+let lastFrameMs = null;
+let cleanMode = false;
+let cleanHideTimer = null;
+
+function updatePlayButton() {
+  btnPlay.textContent = playing ? "⏸ Pause" : "▶ Play";
+}
+
+function updateModeButton() {
+  btnMode.textContent = autoNext ? "⏭ Auto-Next" : "🔁 Loop One";
+  btnMode.classList.toggle("active", true);
+}
+
+function tick(nowMs) {
+  if (lastFrameMs !== null && playing) {
+    const dt = Math.min(0.1, (nowMs - lastFrameMs) / 1000) * speed;
+    curTime += dt;
+    if (curTime >= TOTAL_DURATION) {
+      if (autoNext) {
+        curTime = 0;
+        mountPiece(activeIndex + 1, true);
+      } else {
+        curTime = curTime % TOTAL_DURATION;
+        renderAt(curTime);
+      }
+    } else {
+      renderAt(curTime);
+    }
+  }
+  lastFrameMs = nowMs;
+  requestAnimationFrame(tick);
+}
+
+pieceSelect.addEventListener("change", () => {
+  const idx = parseInt(pieceSelect.value, 10) || 0;
+  mountPiece(idx, true);
+  playing = true;
+  updatePlayButton();
+});
+
+function goPrev() {
+  mountPiece(activeIndex - 1, true);
+  playing = true;
+  updatePlayButton();
+}
+
+function goNext() {
+  mountPiece(activeIndex + 1, true);
+  playing = true;
+  updatePlayButton();
+}
+
+function restartAnimation() {
+  curTime = 0;
+  playing = true;
+  updatePlayButton();
+  renderAt(0);
+}
+
+btnPrev.addEventListener("click", goPrev);
+btnNext.addEventListener("click", goNext);
+
+btnPlay.addEventListener("click", () => {
+  if (!playing && curTime >= TOTAL_DURATION - 0.01) curTime = 0;
+  playing = !playing;
+  updatePlayButton();
+});
+
+btnReplay.addEventListener("click", restartAnimation);
+
+speedBtns.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    speed = parseFloat(btn.dataset.speed) || 1;
+    speedBtns.forEach(b => b.classList.toggle("active", b === btn));
+  });
+});
+
+btnMode.addEventListener("click", () => {
+  autoNext = !autoNext;
+  updateModeButton();
+});
+
+scrubber.addEventListener("input", () => {
+  curTime = parseFloat(scrubber.value) || 0;
+  renderAt(curTime);
+});
+
+// Clean Mode controls
+function showCleanPillsTemporarily() {
+  clearTimeout(cleanHideTimer);
+  cleanPills.classList.add("visible");
+  cleanHideTimer = setTimeout(() => cleanPills.classList.remove("visible"), 2400);
+}
+
+function setCleanMode(on) {
+  cleanMode = !!on;
+  appEl.classList.toggle("clean-mode", cleanMode);
+  clearTimeout(cleanHideTimer);
+  if (cleanMode) {
+    showCleanPillsTemporarily();
+  } else {
+    cleanPills.classList.remove("visible");
+  }
+}
+
+btnClean.addEventListener("click", () => setCleanMode(true));
+cleanPrevBtn.addEventListener("click", (e) => { e.stopPropagation(); goPrev(); showCleanPillsTemporarily(); });
+cleanNextBtn.addEventListener("click", (e) => { e.stopPropagation(); goNext(); showCleanPillsTemporarily(); });
+cleanReplayBtn.addEventListener("click", (e) => { e.stopPropagation(); restartAnimation(); cleanPills.classList.remove("visible"); });
+cleanExitBtn.addEventListener("click", (e) => { e.stopPropagation(); setCleanMode(false); });
+
+// Single-tap toggles floating pills; double-tap exits Clean Mode; mouse move reveals pills briefly
+let lastCleanTapTime = 0;
+let lastCleanTapX = 0;
+let lastCleanTapY = 0;
+
+stageWrap.addEventListener("pointerup", (e) => {
+  if (!cleanMode) return;
+  const now = performance.now();
+  const dt = now - lastCleanTapTime;
+  const dist = Math.hypot(e.clientX - lastCleanTapX, e.clientY - lastCleanTapY);
+  if (dt < 320 && dist < 30) {
+    lastCleanTapTime = 0;
+    setCleanMode(false);
+  } else {
+    lastCleanTapTime = now;
+    lastCleanTapX = e.clientX;
+    lastCleanTapY = e.clientY;
+    if (cleanPills.classList.contains("visible")) {
+      clearTimeout(cleanHideTimer);
+      cleanPills.classList.remove("visible");
+    } else {
+      showCleanPillsTemporarily();
+    }
+  }
+});
+
+stageWrap.addEventListener("pointermove", (e) => {
+  if (!cleanMode || e.pointerType === "touch") return;
+  showCleanPillsTemporarily();
+});
+
+// Keyboard shortcuts
+window.addEventListener("keydown", (e) => {
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "SELECT")) return;
+  const k = e.key.toLowerCase();
+  if (k === " ") {
+    e.preventDefault();
+    btnPlay.click();
+  } else if (k === "arrowleft") {
+    e.preventDefault();
+    goPrev();
+  } else if (k === "arrowright") {
+    e.preventDefault();
+    goNext();
+  } else if (k === "c") {
+    e.preventDefault();
+    setCleanMode(!cleanMode);
+  } else if (k === "escape" && cleanMode) {
+    setCleanMode(false);
+  } else if (k === "r") {
+    restartAnimation();
+  }
+});
+
+// Boot & Auto-play
+window.onload = function () {
+  mountPiece(0, true);
+  updatePlayButton();
+  updateModeButton();
+  requestAnimationFrame(tick);
+};
+</script>
+</body>
+</html>
