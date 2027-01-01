@@ -1,0 +1,1480 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NBA Box Scores</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'sans-serif'],
+          },
+        },
+      },
+    };
+  </script>
+  <style>
+    :root {
+      color-scheme: light;
+    }
+    html.dark {
+      color-scheme: dark;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
+    }
+    /* Subtle scrollbar for horizontal box score table on small screens */
+    .box-scroll::-webkit-scrollbar {
+      height: 6px;
+    }
+    .box-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .box-scroll::-webkit-scrollbar-thumb {
+      background: rgba(156, 163, 175, 0.35);
+      border-radius: 9999px;
+    }
+    /* Sticky player column shadow */
+    .sticky-col {
+      position: sticky;
+      left: 0;
+      z-index: 10;
+    }
+    @keyframes pulseDot {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.35; }
+    }
+    .live-dot {
+      animation: pulseDot 1.6s ease-in-out infinite;
+    }
+  </style>
+</head>
+<body class="bg-neutral-50 text-neutral-900 dark:bg-[#0B0D11] dark:text-neutral-100 min-h-screen transition-colors duration-150">
+  <div id="app" class="max-w-3xl mx-auto px-4 sm:px-6 pb-16">
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-neutral-50/90 dark:bg-[#0B0D11]/90 backdrop-blur-md border-b border-neutral-200/80 dark:border-neutral-800/80 -mx-4 sm:-mx-6 px-4 sm:px-6 py-3.5 mb-5">
+      <div class="flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <button
+            id="backBtn"
+            type="button"
+            class="hidden items-center gap-1 text-sm font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white px-2 py-1.5 -ml-2 rounded-lg hover:bg-neutral-200/60 dark:hover:bg-neutral-800/70 transition-colors"
+            aria-label="Back to games"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+            </svg>
+            <span>Scores</span>
+          </button>
+          <button
+            id="brandBtn"
+            type="button"
+            class="flex items-center gap-2 text-left focus:outline-none group"
+          >
+            <span class="w-2 h-2 rounded-full bg-orange-500 shrink-0"></span>
+            <span class="text-base font-semibold tracking-tight text-neutral-950 dark:text-white">NBA</span>
+            <span class="text-sm font-normal text-neutral-400 dark:text-neutral-500 hidden sm:inline">Box Scores</span>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-1.5">
+          <button
+            id="refreshBtn"
+            type="button"
+            title="Refresh"
+            aria-label="Refresh scores"
+            class="p-2 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-800/70 transition-colors"
+          >
+            <svg id="refreshIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M16.023 9.348h4.992v-.001M2.985 19.644v-4.992m0 0h4.992m-4.993 0l3.181 3.183a8.25 8.25 0 0013.803-3.7M4.031 9.865a8.25 8.25 0 0113.803-3.7l3.181 3.182m0-4.991v4.99" />
+            </svg>
+          </button>
+          <button
+            id="themeBtn"
+            type="button"
+            title="Toggle theme"
+            aria-label="Toggle dark mode"
+            class="p-2 rounded-lg text-neutral-500 dark:text-neutral-400 hover:text-neutral-900 dark:hover:text-white hover:bg-neutral-200/60 dark:hover:bg-neutral-800/70 transition-colors"
+          >
+            <svg id="sunIcon" class="w-4 h-4 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M12 3v2.25m6.364.386l-1.591 1.591M21 12h-2.25m-.386 6.364l-1.591-1.591M12 18.75V21m-4.773-4.227l-1.591 1.591M5.25 12H3m4.227-4.773L5.636 5.636M15.75 12a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0z" />
+            </svg>
+            <svg id="moonIcon" class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M21.752 15.002A9.718 9.718 0 0118 15.75c-5.385 0-9.75-4.365-9.75-9.75 0-1.33.266-2.597.748-3.752A9.753 9.753 0 003 11.25C3 16.635 7.365 21 12.75 21a9.753 9.753 0 009.002-5.998z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <!-- Main Games View -->
+    <main id="scoreboardView">
+      <!-- Date Navigation Bar -->
+      <div class="flex items-center justify-between gap-2 mb-5">
+        <div class="flex items-center gap-1">
+          <button
+            id="prevDayBtn"
+            type="button"
+            aria-label="Previous day"
+            class="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
+            </svg>
+          </button>
+
+          <label class="relative flex items-center">
+            <input
+              id="dateInput"
+              type="date"
+              aria-label="Select date"
+              class="sr-only"
+            />
+            <button
+              id="dateDisplayBtn"
+              type="button"
+              class="px-3.5 py-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] text-sm font-medium text-neutral-900 dark:text-neutral-100 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors min-w-[148px] text-center"
+            >
+              Today
+            </button>
+          </label>
+
+          <button
+            id="nextDayBtn"
+            type="button"
+            aria-label="Next day"
+            class="p-2 rounded-lg border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] text-neutral-600 dark:text-neutral-300 hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors"
+          >
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+              <path stroke-linecap="round" stroke-linejoin="round" d="M8.25 4.5l7.5 7.5-7.5 7.5" />
+            </svg>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2">
+          <button
+            id="todayBtn"
+            type="button"
+            class="hidden px-2.5 py-1.5 rounded-lg text-xs font-medium text-neutral-600 dark:text-neutral-300 hover:text-neutral-950 dark:hover:text-white bg-neutral-200/70 dark:bg-neutral-800/80 transition-colors"
+          >
+            Today
+          </button>
+          <span id="gameCountLabel" class="text-xs text-neutral-400 dark:text-neutral-500 tabular-nums"></span>
+        </div>
+      </div>
+
+      <!-- Demo Mode Banner (only visible if user clicks Demo Preview on network error) -->
+      <div
+        id="demoBanner"
+        class="hidden mb-4 px-3.5 py-2.5 rounded-xl border border-amber-200 dark:border-amber-900/60 bg-amber-50/80 dark:bg-amber-950/30 flex items-center justify-between gap-3 text-xs text-amber-800 dark:text-amber-300"
+      >
+        <span>Showing sample demo layout (offline preview).</span>
+        <button
+          id="exitDemoBtn"
+          type="button"
+          class="font-semibold underline underline-offset-2 hover:text-amber-950 dark:hover:text-amber-100 shrink-0"
+        >
+          Retry live feed
+        </button>
+      </div>
+
+      <!-- Scoreboard Content -->
+      <div id="gamesContainer" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+    </main>
+
+    <!-- Game Box Score Detail View -->
+    <section id="boxscoreView" class="hidden">
+      <div id="boxscoreContent"></div>
+    </section>
+  </div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
+      const ESPN_SUMMARY_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary';
+
+      // Preferred minimalist column order
+      const DISPLAY_COLS = [
+        { key: 'MIN', label: 'MIN' },
+        { key: 'PTS', label: 'PTS', bold: true },
+        { key: 'REB', label: 'REB' },
+        { key: 'AST', label: 'AST' },
+        { key: 'STL', label: 'STL' },
+        { key: 'BLK', label: 'BLK' },
+        { key: 'TO', label: 'TO' },
+        { key: 'FG', label: 'FG' },
+        { key: '3PT', label: '3PT' },
+        { key: 'FT', label: 'FT' },
+        { key: 'OREB', label: 'OREB' },
+        { key: 'DREB', label: 'DREB' },
+        { key: 'PF', label: 'PF' },
+        { key: '+/-', label: '+/-', plusMinus: true },
+      ];
+
+      const state = {
+        view: 'scoreboard', // 'scoreboard' | 'boxscore'
+        selectedDate: getLocalDateISO(new Date()),
+        games: [],
+        loadingGames: false,
+        gamesError: null,
+        demoMode: false,
+        selectedGameId: null,
+        selectedGameSummary: null,
+        loadingBoxscore: false,
+        boxscoreError: null,
+        activeTeamSide: 'away', // 'away' | 'home'
+        sortCol: null,
+        sortDir: 'desc',
+        pollTimer: null,
+      };
+
+      // DOM refs
+      const els = {
+        backBtn: document.getElementById('backBtn'),
+        brandBtn: document.getElementById('brandBtn'),
+        refreshBtn: document.getElementById('refreshBtn'),
+        refreshIcon: document.getElementById('refreshIcon'),
+        themeBtn: document.getElementById('themeBtn'),
+        sunIcon: document.getElementById('sunIcon'),
+        moonIcon: document.getElementById('moonIcon'),
+        prevDayBtn: document.getElementById('prevDayBtn'),
+        nextDayBtn: document.getElementById('nextDayBtn'),
+        dateInput: document.getElementById('dateInput'),
+        dateDisplayBtn: document.getElementById('dateDisplayBtn'),
+        todayBtn: document.getElementById('todayBtn'),
+        gameCountLabel: document.getElementById('gameCountLabel'),
+        demoBanner: document.getElementById('demoBanner'),
+        exitDemoBtn: document.getElementById('exitDemoBtn'),
+        scoreboardView: document.getElementById('scoreboardView'),
+        gamesContainer: document.getElementById('gamesContainer'),
+        boxscoreView: document.getElementById('boxscoreView'),
+        boxscoreContent: document.getElementById('boxscoreContent'),
+      };
+
+      // --- Date helpers ---
+      function getLocalDateISO(d) {
+        const y = d.getFullYear();
+        const m = String(d.getMonth() + 1).padStart(2, '0');
+        const day = String(d.getDate()).padStart(2, '0');
+        return `${y}-${m}-${day}`;
+      }
+
+      function isoToEspnDate(iso) {
+        return iso.replace(/-/g, '');
+      }
+
+      function shiftDate(iso, deltaDays) {
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        dt.setDate(dt.getDate() + deltaDays);
+        return getLocalDateISO(dt);
+      }
+
+      function formatFriendlyDate(iso) {
+        const today = getLocalDateISO(new Date());
+        const yesterday = shiftDate(today, -1);
+        const tomorrow = shiftDate(today, 1);
+        const [y, m, d] = iso.split('-').map(Number);
+        const dt = new Date(y, m - 1, d);
+        const shortStr = dt.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+        if (iso === today) return `Today · ${dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+        if (iso === yesterday) return `Yesterday · ${dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+        if (iso === tomorrow) return `Tomorrow · ${dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`;
+        return shortStr;
+      }
+
+      function formatTipoff(isoDateStr) {
+        if (!isoDateStr) return '';
+        const dt = new Date(isoDateStr);
+        if (Number.isNaN(dt.getTime())) return '';
+        return dt.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+      }
+
+      // --- Safe storage & theme ---
+      function getStoredTheme() {
+        try {
+          return localStorage.getItem('nba_minimal_theme');
+        } catch (e) {
+          return null;
+        }
+      }
+
+      function setStoredTheme(val) {
+        try {
+          localStorage.setItem('nba_minimal_theme', val);
+        } catch (e) {
+          // ignore storage restrictions
+        }
+      }
+
+      function applyTheme(dark) {
+        document.documentElement.classList.toggle('dark', dark);
+        els.sunIcon.classList.toggle('hidden', !dark);
+        els.moonIcon.classList.toggle('hidden', dark);
+      }
+
+      function initTheme() {
+        const saved = getStoredTheme();
+        if (saved === 'dark') {
+          applyTheme(true);
+        } else if (saved === 'light') {
+          applyTheme(false);
+        } else {
+          const prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+          applyTheme(prefersDark);
+        }
+      }
+
+      // --- HTML escaping ---
+      function esc(str) {
+        return String(str == null ? '' : str)
+          .replace(/&/g, '&amp;')
+          .replace(/</g, '&lt;')
+          .replace(/>/g, '&gt;')
+          .replace(/"/g, '&quot;')
+          .replace(/'/g, '&#39;');
+      }
+
+      // --- Demo fallback data (fictional teams/players only, used strictly if live fetch fails & user opts in) ---
+      function buildDemoGames() {
+        return [
+          {
+            id: 'demo-1',
+            date: new Date().toISOString(),
+            state: 'post',
+            statusText: 'Final',
+            away: {
+              id: 'demo-a',
+              abbr: 'AWY',
+              name: 'Metro',
+              displayName: 'Metro Away',
+              record: '24-11',
+              score: '112',
+              winner: true,
+              color: '1D4ED8',
+              logo: '',
+            },
+            home: {
+              id: 'demo-h',
+              abbr: 'HME',
+              name: 'Harbor',
+              displayName: 'Harbor Home',
+              record: '21-14',
+              score: '106',
+              winner: false,
+              color: '0F766E',
+              logo: '',
+            },
+          },
+          {
+            id: 'demo-2',
+            date: new Date().toISOString(),
+            state: 'in',
+            statusText: 'Q4 3:42',
+            away: {
+              id: 'demo-a2',
+              abbr: 'EST',
+              name: 'Eastside',
+              displayName: 'Eastside Five',
+              record: '19-15',
+              score: '98',
+              winner: false,
+              color: '7C3AED',
+              logo: '',
+            },
+            home: {
+              id: 'demo-h2',
+              abbr: 'WST',
+              name: 'Westbrook',
+              displayName: 'Westbrook Club',
+              record: '23-12',
+              score: '101',
+              winner: false,
+              color: 'B45309',
+              logo: '',
+            },
+          },
+        ];
+      }
+
+      function buildDemoSummary(gameId) {
+        const isFirst = gameId === 'demo-1';
+        const awayMeta = isFirst
+          ? { id: 'demo-a', abbr: 'AWY', name: 'Metro', displayName: 'Metro Away', record: '24-11', score: '112', winner: true, linescores: ['28', '30', '25', '29'], color: '1D4ED8', logo: '' }
+          : { id: 'demo-a2', abbr: 'EST', name: 'Eastside', displayName: 'Eastside Five', record: '19-15', score: '98', winner: false, linescores: ['24', '26', '27', '21'], color: '7C3AED', logo: '' };
+        const homeMeta = isFirst
+          ? { id: 'demo-h', abbr: 'HME', name: 'Harbor', displayName: 'Harbor Home', record: '21-14', score: '106', winner: false, linescores: ['25', '27', '29', '25'], color: '0F766E', logo: '' }
+          : { id: 'demo-h2', abbr: 'WST', name: 'Westbrook', displayName: 'Westbrook Club', record: '23-12', score: '101', winner: false, linescores: ['27', '25', '24', '25'], color: 'B45309', logo: '' };
+
+        const makePlayers = (prefix, ptsOffset) => [
+          { name: `${prefix} Guard 1`, pos: 'PG', starter: true, dnp: false, stats: { MIN: '36', PTS: String(28 + ptsOffset), REB: '5', AST: '9', STL: '2', BLK: '0', TO: '3', FG: '10-19', '3PT': '4-9', FT: '4-4', OREB: '1', DREB: '4', PF: '2', '+/-': '+8' } },
+          { name: `${prefix} Wing 2`, pos: 'SG', starter: true, dnp: false, stats: { MIN: '34', PTS: '21', REB: '4', AST: '3', STL: '1', BLK: '1', TO: '1', FG: '8-16', '3PT': '3-7', FT: '2-2', OREB: '0', DREB: '4', PF: '3', '+/-': '+5' } },
+          { name: `${prefix} Forward 3`, pos: 'SF', starter: true, dnp: false, stats: { MIN: '33', PTS: '18', REB: '7', AST: '4', STL: '1', BLK: '0', TO: '2', FG: '7-14', '3PT': '2-5', FT: '2-3', OREB: '2', DREB: '5', PF: '2', '+/-': '+4' } },
+          { name: `${prefix} Forward 4`, pos: 'PF', starter: true, dnp: false, stats: { MIN: '31', PTS: '15', REB: '9', AST: '2', STL: '0', BLK: '2', TO: '1', FG: '6-12', '3PT': '1-4', FT: '2-2', OREB: '3', DREB: '6', PF: '3', '+/-': '+6' } },
+          { name: `${prefix} Center 5`, pos: 'C', starter: true, dnp: false, stats: { MIN: '32', PTS: '14', REB: '12', AST: '2', STL: '1', BLK: '3', TO: '2', FG: '6-10', '3PT': '0-1', FT: '2-4', OREB: '4', DREB: '8', PF: '4', '+/-': '+7' } },
+          { name: `${prefix} Sixth Man`, pos: 'G', starter: false, dnp: false, stats: { MIN: '24', PTS: '11', REB: '3', AST: '4', STL: '1', BLK: '0', TO: '1', FG: '4-9', '3PT': '2-5', FT: '1-2', OREB: '0', DREB: '3', PF: '1', '+/-': '-2' } },
+          { name: `${prefix} Bench Big`, pos: 'F', starter: false, dnp: false, stats: { MIN: '16', PTS: '5', REB: '5', AST: '1', STL: '0', BLK: '1', TO: '0', FG: '2-5', '3PT': '1-2', FT: '0-0', OREB: '1', DREB: '4', PF: '2', '+/-': '-1' } },
+          { name: `${prefix} Reserve`, pos: 'G', starter: false, dnp: true, reason: "COACH'S DECISION", stats: {} },
+        ];
+
+        return {
+          id: gameId,
+          state: isFirst ? 'post' : 'in',
+          statusText: isFirst ? 'Final' : 'Q4 3:42',
+          away: {
+            ...awayMeta,
+            players: makePlayers('Away', 0),
+            totals: { MIN: '240', PTS: awayMeta.score, REB: '45', AST: '25', STL: '6', BLK: '7', TO: '10', FG: '43-85', '3PT': '13-33', FT: '13-17', OREB: '11', DREB: '34', PF: '17', '+/-': '' },
+            teamStats: {
+              fg: '43-85', fgPct: '50.6%',
+              threePt: '13-33', threePtPct: '39.4%',
+              ft: '13-17', ftPct: '76.5%',
+              reb: '45', oreb: '11', dreb: '34',
+              ast: '25', stl: '6', blk: '7', to: '10',
+              paintPts: '52', fastBreakPts: '16', turnoverPts: '14', largestLead: '11',
+            },
+          },
+          home: {
+            ...homeMeta,
+            players: makePlayers('Home', -6),
+            totals: { MIN: '240', PTS: homeMeta.score, REB: '41', AST: '22', STL: '5', BLK: '4', TO: '13', FG: '39-84', '3PT': '11-34', FT: '17-21', OREB: '9', DREB: '32', PF: '16', '+/-': '' },
+            teamStats: {
+              fg: '39-84', fgPct: '46.4%',
+              threePt: '11-34', threePtPct: '32.4%',
+              ft: '17-21', ftPct: '81.0%',
+              reb: '41', oreb: '9', dreb: '32',
+              ast: '22', stl: '5', blk: '4', to: '13',
+              paintPts: '46', fastBreakPts: '12', turnoverPts: '11', largestLead: '6',
+            },
+          },
+        };
+      }
+
+      // --- Data Parsers ---
+      function parseScoreboard(data) {
+        const events = Array.isArray(data && data.events) ? data.events : [];
+        return events.map((ev) => {
+          const comp = (ev.competitions && ev.competitions[0]) || {};
+          const competitors = Array.isArray(comp.competitors) ? comp.competitors : [];
+          const awayRaw = competitors.find((c) => c.homeAway === 'away') || competitors[1] || {};
+          const homeRaw = competitors.find((c) => c.homeAway === 'home') || competitors[0] || {};
+          const statusType = (ev.status && ev.status.type) || {};
+          const gameState = statusType.state || 'pre';
+
+          let statusText = statusType.shortDetail || statusType.detail || '';
+          if (gameState === 'pre') {
+            statusText = formatTipoff(ev.date) || statusText;
+          }
+
+          const mapTeam = (c) => {
+            const t = c.team || {};
+            const rec = Array.isArray(c.records) && c.records[0] ? c.records[0].summary : '';
+            return {
+              id: t.id || '',
+              abbr: t.abbreviation || 'NBA',
+              name: t.shortDisplayName || t.name || t.displayName || 'Team',
+              displayName: t.displayName || t.name || 'Team',
+              record: rec || '',
+              score: c.score != null ? String(c.score) : '',
+              winner: Boolean(c.winner),
+              color: t.color || '525252',
+              logo: t.logo || '',
+            };
+          };
+
+          return {
+            id: ev.id,
+            date: ev.date,
+            state: gameState, // 'pre' | 'in' | 'post'
+            statusText,
+            away: mapTeam(awayRaw),
+            home: mapTeam(homeRaw),
+          };
+        });
+      }
+
+      function normalizeLabel(lbl) {
+        const s = String(lbl || '').trim().toUpperCase();
+        if (s === '3PM-A' || s === '3FG') return '3PT';
+        if (s === 'FGM-A') return 'FG';
+        if (s === 'FTM-A') return 'FT';
+        if (s === 'OR') return 'OREB';
+        if (s === 'DR') return 'DREB';
+        if (s === 'TOV') return 'TO';
+        return s;
+      }
+
+      function parsePct(val) {
+        if (val == null || val === '') return '—';
+        const s = String(val).trim();
+        return s.endsWith('%') ? s : `${s}%`;
+      }
+
+      function calcPctFromMadeAtt(madeAtt) {
+        if (!madeAtt || !String(madeAtt).includes('-')) return '—';
+        const [m, a] = String(madeAtt).split('-').map(Number);
+        if (!a || Number.isNaN(m) || Number.isNaN(a)) return '0.0%';
+        return `${((m / a) * 100).toFixed(1)}%`;
+      }
+
+      function parseSummary(data, gameId) {
+        const headerComp = (data && data.header && data.header.competitions && data.header.competitions[0]) || {};
+        const headerCompetitors = Array.isArray(headerComp.competitors) ? headerComp.competitors : [];
+        const statusType = (headerComp.status && headerComp.status.type) || {};
+        const gameState = statusType.state || 'post';
+        let statusText = statusType.shortDetail || statusType.detail || '';
+        if (gameState === 'pre') {
+          statusText = formatTipoff(headerComp.date) || statusText;
+        }
+
+        const boxTeams = (data && data.boxscore && Array.isArray(data.boxscore.teams)) ? data.boxscore.teams : [];
+        const boxPlayers = (data && data.boxscore && Array.isArray(data.boxscore.players)) ? data.boxscore.players : [];
+
+        function extractSide(side) {
+          const hc = headerCompetitors.find((c) => c.homeAway === side) || {};
+          const ht = hc.team || {};
+          const teamId = ht.id || '';
+          const recObj = Array.isArray(hc.record) && hc.record[0] ? hc.record[0] : null;
+          const linescores = Array.isArray(hc.linescores)
+            ? hc.linescores.map((ls) => String(ls.displayValue != null ? ls.displayValue : ls.value ?? '0'))
+            : [];
+
+          // Find matching team stats block
+          const bt =
+            boxTeams.find((b) => b.homeAway === side) ||
+            boxTeams.find((b) => b.team && b.team.id === teamId) ||
+            {};
+          const statMap = {};
+          if (Array.isArray(bt.statistics)) {
+            bt.statistics.forEach((st) => {
+              if (st && st.name) statMap[st.name] = st.displayValue;
+            });
+          }
+
+          // Find matching players block
+          const bp =
+            boxPlayers.find((b) => b.team && b.team.id === teamId) ||
+            boxPlayers.find((b) => b.homeAway === side) ||
+            {};
+          const statGroup = Array.isArray(bp.statistics) && bp.statistics[0] ? bp.statistics[0] : {};
+          const labels = Array.isArray(statGroup.labels) ? statGroup.labels.map(normalizeLabel) : [];
+          const rawAthletes = Array.isArray(statGroup.athletes) ? statGroup.athletes : [];
+
+          const players = rawAthletes.map((a) => {
+            const ath = a.athlete || {};
+            const rowStats = {};
+            if (Array.isArray(a.stats)) {
+              labels.forEach((lbl, idx) => {
+                rowStats[lbl] = a.stats[idx] != null ? String(a.stats[idx]) : '';
+              });
+            }
+            const hasPlayedStats = Array.isArray(a.stats) && a.stats.length > 0 && !a.didNotPlay;
+            return {
+              id: ath.id || '',
+              name: ath.shortName || ath.displayName || 'Player',
+              fullName: ath.displayName || ath.shortName || 'Player',
+              pos: (ath.position && ath.position.abbreviation) || '',
+              jersey: ath.jersey || '',
+              starter: Boolean(a.starter),
+              dnp: Boolean(a.didNotPlay) || !hasPlayedStats,
+              reason: a.reason || '',
+              ejected: Boolean(a.ejected),
+              stats: rowStats,
+            };
+          });
+
+          // Totals row
+          let totals = {};
+          if (Array.isArray(statGroup.totals) && statGroup.totals.length > 0) {
+            labels.forEach((lbl, idx) => {
+              totals[lbl] = statGroup.totals[idx] != null ? String(statGroup.totals[idx]) : '';
+            });
+          } else {
+            // Compute fallback totals from players if ESPN omits totals array
+            totals = computeFallbackTotals(players, statMap, hc.score);
+          }
+
+          const fg = statMap['fieldGoalsMade-fieldGoalsAttempted'] || totals.FG || '—';
+          const threePt = statMap['threePointFieldGoalsMade-threePointFieldGoalsAttempted'] || totals['3PT'] || '—';
+          const ft = statMap['freeThrowsMade-freeThrowsAttempted'] || totals.FT || '—';
+
+          const teamStats = {
+            fg,
+            fgPct: statMap['fieldGoalPct'] ? parsePct(statMap['fieldGoalPct']) : calcPctFromMadeAtt(fg),
+            threePt,
+            threePtPct: statMap['threePointFieldGoalPct'] ? parsePct(statMap['threePointFieldGoalPct']) : calcPctFromMadeAtt(threePt),
+            ft,
+            ftPct: statMap['freeThrowPct'] ? parsePct(statMap['freeThrowPct']) : calcPctFromMadeAtt(ft),
+            reb: statMap['totalRebounds'] || totals.REB || '—',
+            oreb: statMap['offensiveRebounds'] || totals.OREB || '—',
+            dreb: statMap['defensiveRebounds'] || totals.DREB || '—',
+            ast: statMap['assists'] || totals.AST || '—',
+            stl: statMap['steals'] || totals.STL || '—',
+            blk: statMap['blocks'] || totals.BLK || '—',
+            to: statMap['totalTurnovers'] || statMap['turnovers'] || totals.TO || '—',
+            paintPts: statMap['pointsInPaint'] || null,
+            fastBreakPts: statMap['fastBreakPoints'] || null,
+            turnoverPts: statMap['turnoverPoints'] || null,
+            largestLead: statMap['largestLead'] || null,
+          };
+
+          const logoUrl =
+            (Array.isArray(ht.logos) && ht.logos[0] && ht.logos[0].href) ||
+            (bt.team && bt.team.logo) ||
+            '';
+
+          return {
+            id: teamId,
+            abbr: ht.abbreviation || (bt.team && bt.team.abbreviation) || side.toUpperCase(),
+            name: ht.shortDisplayName || ht.name || ht.displayName || 'Team',
+            displayName: ht.displayName || ht.name || 'Team',
+            record: recObj ? (recObj.displayValue || recObj.summary || '') : '',
+            score: hc.score != null ? String(hc.score) : '0',
+            winner: Boolean(hc.winner),
+            color: ht.color || '525252',
+            logo: logoUrl,
+            linescores,
+            players,
+            totals,
+            teamStats,
+          };
+        }
+
+        return {
+          id: gameId,
+          state: gameState,
+          statusText,
+          away: extractSide('away'),
+          home: extractSide('home'),
+        };
+      }
+
+      function computeFallbackTotals(players, statMap, scoreFallback) {
+        const active = players.filter((p) => !p.dnp);
+        const sumNum = (key) => {
+          let total = 0;
+          let found = false;
+          active.forEach((p) => {
+            const v = Number(p.stats[key]);
+            if (!Number.isNaN(v) && p.stats[key] !== '') {
+              total += v;
+              found = true;
+            }
+          });
+          return found ? String(total) : '';
+        };
+        const sumSplit = (key) => {
+          let m = 0;
+          let a = 0;
+          let found = false;
+          active.forEach((p) => {
+            const raw = p.stats[key];
+            if (raw && raw.includes('-')) {
+              const parts = raw.split('-').map(Number);
+              if (!Number.isNaN(parts[0]) && !Number.isNaN(parts[1])) {
+                m += parts[0];
+                a += parts[1];
+                found = true;
+              }
+            }
+          });
+          return found ? `${m}-${a}` : '';
+        };
+
+        return {
+          MIN: '',
+          PTS: scoreFallback != null ? String(scoreFallback) : sumNum('PTS'),
+          REB: statMap['totalRebounds'] || sumNum('REB'),
+          AST: statMap['assists'] || sumNum('AST'),
+          STL: statMap['steals'] || sumNum('STL'),
+          BLK: statMap['blocks'] || sumNum('BLK'),
+          TO: statMap['totalTurnovers'] || statMap['turnovers'] || sumNum('TO'),
+          PF: statMap['fouls'] || sumNum('PF'),
+          OREB: statMap['offensiveRebounds'] || sumNum('OREB'),
+          DREB: statMap['defensiveRebounds'] || sumNum('DREB'),
+          FG: statMap['fieldGoalsMade-fieldGoalsAttempted'] || sumSplit('FG'),
+          '3PT': statMap['threePointFieldGoalsMade-threePointFieldGoalsAttempted'] || sumSplit('3PT'),
+          FT: statMap['freeThrowsMade-freeThrowsAttempted'] || sumSplit('FT'),
+          '+/-': '',
+        };
+      }
+
+      // --- Network Fetchers ---
+      async function loadScoreboard(silent) {
+        if (state.demoMode) {
+          state.games = buildDemoGames();
+          state.loadingGames = false;
+          state.gamesError = null;
+          render();
+          return;
+        }
+
+        if (!silent) {
+          state.loadingGames = true;
+          state.gamesError = null;
+          render();
+        }
+        setRefreshSpin(true);
+
+        try {
+          const url = `${ESPN_SCOREBOARD_URL}?dates=${isoToEspnDate(state.selectedDate)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          state.games = parseScoreboard(json);
+          state.gamesError = null;
+        } catch (err) {
+          state.gamesError = err && err.message ? err.message : 'Unable to reach live NBA feed.';
+          if (!silent) state.games = [];
+        } finally {
+          state.loadingGames = false;
+          setRefreshSpin(false);
+          render();
+          schedulePolling();
+        }
+      }
+
+      async function loadBoxscore(gameId, silent) {
+        if (state.demoMode) {
+          state.selectedGameSummary = buildDemoSummary(gameId);
+          state.loadingBoxscore = false;
+          state.boxscoreError = null;
+          render();
+          return;
+        }
+
+        if (!silent) {
+          state.loadingBoxscore = true;
+          state.boxscoreError = null;
+          render();
+        }
+        setRefreshSpin(true);
+
+        try {
+          const url = `${ESPN_SUMMARY_URL}?event=${encodeURIComponent(gameId)}`;
+          const res = await fetch(url);
+          if (!res.ok) throw new Error(`HTTP ${res.status}`);
+          const json = await res.json();
+          state.selectedGameSummary = parseSummary(json, gameId);
+          state.boxscoreError = null;
+        } catch (err) {
+          state.boxscoreError = err && err.message ? err.message : 'Unable to load box score.';
+        } finally {
+          state.loadingBoxscore = false;
+          setRefreshSpin(false);
+          render();
+          schedulePolling();
+        }
+      }
+
+      function setRefreshSpin(spinning) {
+        els.refreshIcon.classList.toggle('animate-spin', Boolean(spinning));
+      }
+
+      function clearPolling() {
+        if (state.pollTimer) {
+          clearInterval(state.pollTimer);
+          state.pollTimer = null;
+        }
+      }
+
+      function schedulePolling() {
+        clearPolling();
+        if (state.demoMode) return;
+        const hasLiveGame =
+          state.view === 'scoreboard'
+            ? state.games.some((g) => g.state === 'in')
+            : Boolean(state.selectedGameSummary && state.selectedGameSummary.state === 'in');
+        if (hasLiveGame) {
+          state.pollTimer = setInterval(() => {
+            if (state.view === 'scoreboard') {
+              loadScoreboard(true);
+            } else if (state.selectedGameId) {
+              loadBoxscore(state.selectedGameId, true);
+            }
+          }, 30000);
+        }
+      }
+
+      // --- Rendering ---
+      function renderTeamBadge(team, sizeClass) {
+        const sz = sizeClass || 'w-7 h-7';
+        if (team.logo) {
+          return `<img src="${esc(team.logo)}" alt="${esc(team.abbr)}" class="${sz} object-contain shrink-0" loading="lazy" />`;
+        }
+        const bg = team.color ? `#${team.color.replace('#', '')}` : '#404040';
+        return `<span class="${sz} rounded-full flex items-center justify-center text-[10px] font-bold text-white shrink-0" style="background:${esc(bg)}">${esc(team.abbr.slice(0, 3))}</span>`;
+      }
+
+      function renderScoreboard() {
+        const todayIso = getLocalDateISO(new Date());
+        els.dateInput.value = state.selectedDate;
+        els.dateDisplayBtn.textContent = formatFriendlyDate(state.selectedDate);
+        els.todayBtn.classList.toggle('hidden', state.selectedDate === todayIso);
+        els.demoBanner.classList.toggle('hidden', !state.demoMode);
+
+        if (state.loadingGames) {
+          els.gameCountLabel.textContent = '';
+          els.gamesContainer.innerHTML = Array.from({ length: 6 })
+            .map(
+              () => `
+              <div class="rounded-xl border border-neutral-200/80 dark:border-neutral-800 bg-white dark:bg-[#141820] p-4 animate-pulse">
+                <div class="flex justify-between items-center mb-3">
+                  <div class="h-3 w-16 bg-neutral-200 dark:bg-neutral-800 rounded"></div>
+                </div>
+                <div class="space-y-3">
+                  <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-2.5">
+                      <div class="w-7 h-7 rounded-full bg-neutral-200 dark:bg-neutral-800"></div>
+                      <div class="h-4 w-24 bg-neutral-200 dark:bg-neutral-800 rounded"></div>
+                    </div>
+                    <div class="h-5 w-8 bg-neutral-200 dark:bg-neutral-800 rounded"></div>
+                  </div>
+                  <div class="flex justify-between items-center">
+                    <div class="flex items-center gap-2.5">
+                      <div class="w-7 h-7 rounded-full bg-neutral-200 dark:bg-neutral-800"></div>
+                      <div class="h-4 w-24 bg-neutral-200 dark:bg-neutral-800 rounded"></div>
+                    </div>
+                    <div class="h-5 w-8 bg-neutral-200 dark:bg-neutral-800 rounded"></div>
+                  </div>
+                </div>
+              </div>
+            `
+            )
+            .join('');
+          return;
+        }
+
+        if (state.gamesError) {
+          els.gameCountLabel.textContent = '';
+          els.gamesContainer.innerHTML = `
+            <div class="col-span-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] p-8 text-center">
+              <p class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mb-1">Couldn't load live NBA scores</p>
+              <p class="text-xs text-neutral-500 dark:text-neutral-400 mb-5">The live ESPN feed couldn't be reached from this environment.</p>
+              <div class="flex flex-wrap items-center justify-center gap-2">
+                <button id="retryGamesBtn" type="button" class="px-4 py-2 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-medium hover:opacity-90 transition-opacity">
+                  Try again
+                </button>
+                <button id="loadDemoBtn" type="button" class="px-4 py-2 rounded-lg border border-neutral-200 dark:border-neutral-700 text-neutral-700 dark:text-neutral-200 text-xs font-medium hover:bg-neutral-100 dark:hover:bg-neutral-800 transition-colors">
+                  Preview sample layout
+                </button>
+              </div>
+            </div>
+          `;
+          const retryBtn = document.getElementById('retryGamesBtn');
+          if (retryBtn) retryBtn.addEventListener('click', () => loadScoreboard(false));
+          const demoBtn = document.getElementById('loadDemoBtn');
+          if (demoBtn) {
+            demoBtn.addEventListener('click', () => {
+              state.demoMode = true;
+              loadScoreboard(false);
+            });
+          }
+          return;
+        }
+
+        if (!state.games.length) {
+          els.gameCountLabel.textContent = '0 games';
+          els.gamesContainer.innerHTML = `
+            <div class="col-span-full rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] p-10 text-center">
+              <p class="text-sm font-medium text-neutral-700 dark:text-neutral-300">No NBA games scheduled</p>
+              <p class="text-xs text-neutral-400 dark:text-neutral-500 mt-1">Try another date using the arrows above.</p>
+            </div>
+          `;
+          return;
+        }
+
+        // Sort: Live first, then Final, then Upcoming
+        const orderRank = { in: 0, post: 1, pre: 2 };
+        const sorted = [...state.games].sort((a, b) => (orderRank[a.state] ?? 3) - (orderRank[b.state] ?? 3));
+
+        const liveCount = sorted.filter((g) => g.state === 'in').length;
+        els.gameCountLabel.textContent = liveCount > 0
+          ? `${sorted.length} ${sorted.length === 1 ? 'game' : 'games'} · ${liveCount} live`
+          : `${sorted.length} ${sorted.length === 1 ? 'game' : 'games'}`;
+
+        els.gamesContainer.innerHTML = sorted
+          .map((g) => {
+            const isLive = g.state === 'in';
+            const isFinal = g.state === 'post';
+            const isPre = g.state === 'pre';
+
+            const awayWon = isFinal && g.away.winner;
+            const homeWon = isFinal && g.home.winner;
+            const awayMuted = isFinal && !awayWon;
+            const homeMuted = isFinal && !homeWon;
+
+            const statusBadge = isLive
+              ? `<span class="inline-flex items-center gap-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                   <span class="w-1.5 h-1.5 rounded-full bg-red-500 live-dot"></span>${esc(g.statusText)}
+                 </span>`
+              : `<span class="text-[11px] font-medium ${isFinal ? 'text-neutral-500 dark:text-neutral-400' : 'text-neutral-400 dark:text-neutral-500'}">${esc(g.statusText)}</span>`;
+
+            const renderRow = (team, muted, won) => `
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  ${renderTeamBadge(team, 'w-6 h-6')}
+                  <div class="flex items-baseline gap-1.5 min-w-0">
+                    <span class="text-sm truncate ${won ? 'font-semibold text-neutral-950 dark:text-white' : muted ? 'font-normal text-neutral-400 dark:text-neutral-500' : 'font-medium text-neutral-900 dark:text-neutral-100'}">${esc(team.name)}</span>
+                    ${team.record ? `<span class="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums shrink-0">${esc(team.record)}</span>` : ''}
+                  </div>
+                </div>
+                <span class="text-base tabular-nums ${isPre ? 'text-neutral-300 dark:text-neutral-700 font-normal' : won ? 'font-bold text-neutral-950 dark:text-white' : muted ? 'font-medium text-neutral-400 dark:text-neutral-500' : 'font-semibold text-neutral-900 dark:text-neutral-100'}">
+                  ${isPre ? '–' : esc(team.score)}
+                </span>
+              </div>
+            `;
+
+            return `
+              <button
+                type="button"
+                data-game-id="${esc(g.id)}"
+                class="game-card w-full text-left rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#141820] hover:border-neutral-300 dark:hover:border-neutral-700 hover:shadow-sm p-4 transition-all focus:outline-none focus:ring-2 focus:ring-neutral-400/40"
+              >
+                <div class="flex items-center justify-between mb-3">
+                  ${statusBadge}
+                  <span class="text-[11px] text-neutral-300 dark:text-neutral-600">Box score →</span>
+                </div>
+                <div class="space-y-2.5">
+                  ${renderRow(g.away, awayMuted, awayWon)}
+                  ${renderRow(g.home, homeMuted, homeWon)}
+                </div>
+              </button>
+            `;
+          })
+          .join('');
+
+        // Attach click listeners
+        els.gamesContainer.querySelectorAll('.game-card').forEach((card) => {
+          card.addEventListener('click', () => {
+            const id = card.getAttribute('data-game-id');
+            if (id) openGame(id);
+          });
+        });
+      }
+
+      function parseSortableValue(raw, colKey) {
+        if (raw == null || raw === '' || raw === '--' || raw === '—') return -9999;
+        const s = String(raw).trim();
+        if (colKey === 'FG' || colKey === '3PT' || colKey === 'FT') {
+          const made = Number(s.split('-')[0]);
+          return Number.isNaN(made) ? -9999 : made;
+        }
+        if (colKey === 'MIN' && s.includes(':')) {
+          const [m, sec] = s.split(':').map(Number);
+          return (Number.isNaN(m) ? 0 : m) + (Number.isNaN(sec) ? 0 : sec) / 60;
+        }
+        const n = Number(s.replace('+', ''));
+        return Number.isNaN(n) ? -9999 : n;
+      }
+
+      function renderBoxscore() {
+        if (state.loadingBoxscore) {
+          els.boxscoreContent.innerHTML = `
+            <div class="space-y-4 animate-pulse">
+              <div class="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] p-5 h-32"></div>
+              <div class="h-11 rounded-xl bg-neutral-200/70 dark:bg-neutral-800/70"></div>
+              <div class="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] p-5 h-72"></div>
+            </div>
+          `;
+          return;
+        }
+
+        if (state.boxscoreError || !state.selectedGameSummary) {
+          els.boxscoreContent.innerHTML = `
+            <div class="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] p-8 text-center">
+              <p class="text-sm font-medium text-neutral-900 dark:text-neutral-100 mb-1">Couldn't load box score</p>
+              <p class="text-xs text-neutral-500 dark:text-neutral-400 mb-4">${esc(state.boxscoreError || 'No data available.')}</p>
+              <button id="retryBoxBtn" type="button" class="px-4 py-2 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-medium hover:opacity-90 transition-opacity">
+                Retry
+              </button>
+            </div>
+          `;
+          const retry = document.getElementById('retryBoxBtn');
+          if (retry) retry.addEventListener('click', () => loadBoxscore(state.selectedGameId, false));
+          return;
+        }
+
+        const g = state.selectedGameSummary;
+        const isLive = g.state === 'in';
+        const isPre = g.state === 'pre';
+        const activeTeam = state.activeTeamSide === 'home' ? g.home : g.away;
+        const oppTeam = state.activeTeamSide === 'home' ? g.away : g.home;
+
+        // Quarter headers
+        const maxPeriods = Math.max(g.away.linescores.length, g.home.linescores.length);
+        const periodHeaders = Array.from({ length: maxPeriods }, (_, i) => (i < 4 ? `Q${i + 1}` : `OT${i - 3 || ''}`));
+
+        const linescoreHtml =
+          maxPeriods > 0
+            ? `
+            <div class="mt-4 pt-3.5 border-t border-neutral-100 dark:border-neutral-800/80 overflow-x-auto">
+              <table class="w-full text-xs tabular-nums">
+                <thead>
+                  <tr class="text-neutral-400 dark:text-neutral-500">
+                    <th class="text-left font-medium pb-1.5 pr-3">Team</th>
+                    ${periodHeaders.map((h) => `<th class="text-right font-medium pb-1.5 px-2">${esc(h)}</th>`).join('')}
+                    <th class="text-right font-semibold pb-1.5 pl-3 text-neutral-600 dark:text-neutral-300">T</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-neutral-100 dark:divide-neutral-800/60">
+                  <tr>
+                    <td class="py-1.5 pr-3 font-medium text-neutral-700 dark:text-neutral-300">${esc(g.away.abbr)}</td>
+                    ${periodHeaders.map((_, i) => `<td class="py-1.5 px-2 text-right text-neutral-500 dark:text-neutral-400">${esc(g.away.linescores[i] ?? '–')}</td>`).join('')}
+                    <td class="py-1.5 pl-3 text-right font-semibold text-neutral-900 dark:text-white">${esc(g.away.score)}</td>
+                  </tr>
+                  <tr>
+                    <td class="py-1.5 pr-3 font-medium text-neutral-700 dark:text-neutral-300">${esc(g.home.abbr)}</td>
+                    ${periodHeaders.map((_, i) => `<td class="py-1.5 px-2 text-right text-neutral-500 dark:text-neutral-400">${esc(g.home.linescores[i] ?? '–')}</td>`).join('')}
+                    <td class="py-1.5 pl-3 text-right font-semibold text-neutral-900 dark:text-white">${esc(g.home.score)}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          `
+            : '';
+
+        // Sort & split roster
+        const played = activeTeam.players.filter((p) => !p.dnp);
+        const dnps = activeTeam.players.filter((p) => p.dnp);
+
+        let starters = played.filter((p) => p.starter);
+        let bench = played.filter((p) => !p.starter);
+        let flatSorted = null;
+
+        if (state.sortCol) {
+          flatSorted = [...played].sort((a, b) => {
+            const va = parseSortableValue(a.stats[state.sortCol], state.sortCol);
+            const vb = parseSortableValue(b.stats[state.sortCol], state.sortCol);
+            return state.sortDir === 'desc' ? vb - va : va - vb;
+          });
+        }
+
+        const renderPlayerRow = (p) => {
+          const cells = DISPLAY_COLS.map((col) => {
+            const val = p.stats[col.key] != null && p.stats[col.key] !== '' ? p.stats[col.key] : '–';
+            let cls = 'text-neutral-600 dark:text-neutral-300';
+            if (col.bold) {
+              cls = 'font-semibold text-neutral-950 dark:text-white';
+            } else if (col.plusMinus) {
+              const num = Number(String(val).replace('+', ''));
+              if (!Number.isNaN(num) && num > 0) cls = 'font-medium text-emerald-700 dark:text-emerald-400';
+              else if (!Number.isNaN(num) && num < 0) cls = 'font-medium text-rose-700 dark:text-rose-400';
+              else cls = 'text-neutral-400 dark:text-neutral-500';
+            }
+            return `<td class="py-2.5 px-2 text-right whitespace-nowrap tabular-nums text-xs ${cls}">${esc(val)}</td>`;
+          }).join('');
+
+          return `
+            <tr class="hover:bg-neutral-50/90 dark:hover:bg-neutral-800/40 transition-colors">
+              <td class="sticky-col bg-white dark:bg-[#141820] py-2.5 pl-3.5 pr-3 whitespace-nowrap border-r border-neutral-100 dark:border-neutral-800/70">
+                <div class="flex items-baseline gap-1.5">
+                  <span class="text-xs font-medium text-neutral-900 dark:text-neutral-100">${esc(p.name)}</span>
+                  ${p.pos ? `<span class="text-[10px] text-neutral-400 dark:text-neutral-500">${esc(p.pos)}</span>` : ''}
+                </div>
+              </td>
+              ${cells}
+            </tr>
+          `;
+        };
+
+        let tableRowsHtml = '';
+        if (played.length === 0) {
+          tableRowsHtml = `
+            <tr>
+              <td colspan="${DISPLAY_COLS.length + 1}" class="py-8 text-center text-xs text-neutral-400 dark:text-neutral-500">
+                ${isPre ? 'Player box scores will appear once the game tips off.' : 'No player stats available yet.'}
+              </td>
+            </tr>
+          `;
+        } else if (flatSorted) {
+          tableRowsHtml = flatSorted.map(renderPlayerRow).join('');
+        } else {
+          tableRowsHtml += starters.map(renderPlayerRow).join('');
+          if (starters.length > 0 && bench.length > 0) {
+            tableRowsHtml += `
+              <tr class="bg-neutral-50/80 dark:bg-neutral-900/60">
+                <td class="sticky-col bg-neutral-50 dark:bg-[#10131A] py-1.5 pl-3.5 pr-3 text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500 border-r border-neutral-100 dark:border-neutral-800/70">Bench</td>
+                <td colspan="${DISPLAY_COLS.length}"></td>
+              </tr>
+            `;
+          }
+          tableRowsHtml += bench.map(renderPlayerRow).join('');
+        }
+
+        // Totals Row at bottom of roster
+        const ts = activeTeam.teamStats;
+        const totalsRowHtml =
+          played.length > 0
+            ? `
+            <tfoot>
+              <tr class="border-t-2 border-neutral-200 dark:border-neutral-700 bg-neutral-50/90 dark:bg-[#10131A] font-semibold">
+                <td class="sticky-col bg-neutral-50 dark:bg-[#10131A] py-2.5 pl-3.5 pr-3 text-xs text-neutral-900 dark:text-white border-r border-neutral-200/70 dark:border-neutral-800">
+                  TEAM TOTALS
+                </td>
+                ${DISPLAY_COLS.map((col) => {
+                  const val = activeTeam.totals[col.key] || (col.key === 'PTS' ? activeTeam.score : '');
+                  return `<td class="py-2.5 px-2 text-right whitespace-nowrap tabular-nums text-xs text-neutral-900 dark:text-white">${esc(val || '–')}</td>`;
+                }).join('')}
+              </tr>
+              <tr class="border-t border-neutral-100 dark:border-neutral-800/80 bg-neutral-50/50 dark:bg-[#10131A]/70 text-[11px] text-neutral-500 dark:text-neutral-400">
+                <td class="sticky-col bg-neutral-50 dark:bg-[#10131A] py-2 pl-3.5 pr-3 font-medium border-r border-neutral-200/70 dark:border-neutral-800">
+                  SHOOTING %
+                </td>
+                ${DISPLAY_COLS.map((col) => {
+                  let pct = '';
+                  if (col.key === 'FG') pct = ts.fgPct;
+                  else if (col.key === '3PT') pct = ts.threePtPct;
+                  else if (col.key === 'FT') pct = ts.ftPct;
+                  return `<td class="py-2 px-2 text-right whitespace-nowrap tabular-nums font-medium ${pct ? 'text-neutral-700 dark:text-neutral-200' : ''}">${esc(pct)}</td>`;
+                }).join('')}
+              </tr>
+            </tfoot>
+          `
+            : '';
+
+        // DNP list
+        const dnpHtml =
+          dnps.length > 0 && !isPre
+            ? `
+            <div class="px-4 py-3 border-t border-neutral-100 dark:border-neutral-800/80 text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
+              <span class="font-semibold text-neutral-600 dark:text-neutral-300 mr-1.5">DNP:</span>
+              ${dnps
+                .map((p) => `${esc(p.name)}${p.reason ? ` <span class="text-neutral-400 dark:text-neutral-500">(${esc(p.reason.toLowerCase())})</span>` : ''}`)
+                .join(' · ')}
+            </div>
+          `
+            : '';
+
+        // Team Stats summary block at bottom of roster
+        const oppTs = oppTeam.teamStats;
+        const teamStatItems = [
+          { label: 'Field Goals', val: ts.fgPct, sub: ts.fg, opp: oppTs.fgPct },
+          { label: '3-Pointers', val: ts.threePtPct, sub: ts.threePt, opp: oppTs.threePtPct },
+          { label: 'Free Throws', val: ts.ftPct, sub: ts.ft, opp: oppTs.ftPct },
+          { label: 'Rebounds', val: ts.reb, sub: `${ts.oreb} off · ${ts.dreb} def`, opp: oppTs.reb },
+          { label: 'Assists', val: ts.ast, sub: '', opp: oppTs.ast },
+          { label: 'Turnovers', val: ts.to, sub: '', opp: oppTs.to },
+          { label: 'Steals / Blocks', val: `${ts.stl} / ${ts.blk}`, sub: '', opp: `${oppTs.stl} / ${oppTs.blk}` },
+        ];
+        if (ts.paintPts != null) teamStatItems.push({ label: 'Points in Paint', val: ts.paintPts, sub: '', opp: oppTs.paintPts });
+        if (ts.fastBreakPts != null) teamStatItems.push({ label: 'Fast Break Pts', val: ts.fastBreakPts, sub: '', opp: oppTs.fastBreakPts });
+        if (ts.turnoverPts != null) teamStatItems.push({ label: 'Pts Off Turnovers', val: ts.turnoverPts, sub: '', opp: oppTs.turnoverPts });
+        if (ts.largestLead != null) teamStatItems.push({ label: 'Largest Lead', val: ts.largestLead, sub: '', opp: oppTs.largestLead });
+
+        const teamStatsHtml = !isPre
+          ? `
+          <div class="mt-4 rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#141820] p-4">
+            <div class="flex items-center justify-between mb-3">
+              <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">${esc(activeTeam.name)} Team Stats</h2>
+              <span class="text-[11px] text-neutral-400 dark:text-neutral-500">vs ${esc(oppTeam.abbr)}</span>
+            </div>
+            <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+              ${teamStatItems
+                .map(
+                  (item) => `
+                <div class="rounded-lg bg-neutral-50 dark:bg-[#10131A] border border-neutral-100 dark:border-neutral-800/70 px-3 py-2.5">
+                  <div class="text-[11px] text-neutral-500 dark:text-neutral-400">${esc(item.label)}</div>
+                  <div class="mt-0.5 flex items-baseline justify-between gap-2">
+                    <span class="text-sm font-semibold tabular-nums text-neutral-950 dark:text-white">${esc(item.val)}</span>
+                    ${item.opp != null && item.opp !== '—' ? `<span class="text-[11px] tabular-nums text-neutral-400 dark:text-neutral-500">${esc(item.opp)}</span>` : ''}
+                  </div>
+                  ${item.sub ? `<div class="text-[10px] tabular-nums text-neutral-400 dark:text-neutral-500 mt-0.5">${esc(item.sub)}</div>` : ''}
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          </div>
+        `
+          : '';
+
+        els.boxscoreContent.innerHTML = `
+          <!-- Scoreboard Header Card -->
+          <div class="rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#141820] p-4 sm:p-5 mb-4">
+            <div class="flex items-center justify-between mb-3">
+              ${
+                isLive
+                  ? `<span class="inline-flex items-center gap-1.5 text-xs font-semibold text-red-600 dark:text-red-400">
+                       <span class="w-1.5 h-1.5 rounded-full bg-red-500 live-dot"></span>${esc(g.statusText)}
+                     </span>`
+                  : `<span class="text-xs font-medium text-neutral-500 dark:text-neutral-400">${esc(g.statusText)}</span>`
+              }
+              <span class="text-[11px] text-neutral-400 dark:text-neutral-500">Tap a column to sort</span>
+            </div>
+
+            <div class="grid grid-cols-3 items-center gap-2">
+              <!-- Away -->
+              <div class="flex items-center gap-2.5 min-w-0">
+                ${renderTeamBadge(g.away, 'w-9 h-9')}
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-neutral-950 dark:text-white truncate">${esc(g.away.name)}</div>
+                  <div class="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">${esc(g.away.record)}</div>
+                </div>
+              </div>
+
+              <!-- Center Score -->
+              <div class="text-center tabular-nums">
+                ${
+                  isPre
+                    ? `<span class="text-xs font-medium text-neutral-400 dark:text-neutral-500">vs</span>`
+                    : `<div class="inline-flex items-baseline gap-2 text-2xl sm:text-3xl font-bold tracking-tight">
+                         <span class="${g.home.winner ? 'text-neutral-400 dark:text-neutral-500 font-semibold' : 'text-neutral-950 dark:text-white'}">${esc(g.away.score)}</span>
+                         <span class="text-neutral-300 dark:text-neutral-700 text-lg font-normal">–</span>
+                         <span class="${g.away.winner ? 'text-neutral-400 dark:text-neutral-500 font-semibold' : 'text-neutral-950 dark:text-white'}">${esc(g.home.score)}</span>
+                       </div>`
+                }
+              </div>
+
+              <!-- Home -->
+              <div class="flex items-center justify-end gap-2.5 min-w-0 text-right">
+                <div class="min-w-0">
+                  <div class="text-sm font-semibold text-neutral-950 dark:text-white truncate">${esc(g.home.name)}</div>
+                  <div class="text-[11px] text-neutral-400 dark:text-neutral-500 tabular-nums">${esc(g.home.record)}</div>
+                </div>
+                ${renderTeamBadge(g.home, 'w-9 h-9')}
+              </div>
+            </div>
+
+            ${linescoreHtml}
+          </div>
+
+          <!-- Team Toggle Segmented Control -->
+          <div class="grid grid-cols-2 gap-1.5 p-1 rounded-xl bg-neutral-200/75 dark:bg-neutral-800/80 mb-4" role="tablist" aria-label="Select team">
+            <button
+              id="toggleAwayBtn"
+              type="button"
+              role="tab"
+              aria-selected="${state.activeTeamSide === 'away'}"
+              class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all ${
+                state.activeTeamSide === 'away'
+                  ? 'bg-white dark:bg-[#141820] text-neutral-950 dark:text-white shadow-sm'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200'
+              }"
+            >
+              ${renderTeamBadge(g.away, 'w-4 h-4')}
+              <span class="truncate">${esc(g.away.name)}</span>
+              ${!isPre ? `<span class="tabular-nums text-xs opacity-60">${esc(g.away.score)}</span>` : ''}
+            </button>
+            <button
+              id="toggleHomeBtn"
+              type="button"
+              role="tab"
+              aria-selected="${state.activeTeamSide === 'home'}"
+              class="flex items-center justify-center gap-2 py-2.5 px-3 rounded-lg text-xs sm:text-sm font-medium transition-all ${
+                state.activeTeamSide === 'home'
+                  ? 'bg-white dark:bg-[#141820] text-neutral-950 dark:text-white shadow-sm'
+                  : 'text-neutral-500 dark:text-neutral-400 hover:text-neutral-800 dark:hover:text-neutral-200'
+              }"
+            >
+              ${renderTeamBadge(g.home, 'w-4 h-4')}
+              <span class="truncate">${esc(g.home.name)}</span>
+              ${!isPre ? `<span class="tabular-nums text-xs opacity-60">${esc(g.home.score)}</span>` : ''}
+            </button>
+          </div>
+
+          <!-- Roster Box Score Table -->
+          <div class="rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#141820] overflow-hidden">
+            <div class="overflow-x-auto box-scroll">
+              <table class="w-full border-collapse">
+                <thead>
+                  <tr class="border-b border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#10131A]">
+                    <th class="sticky-col bg-neutral-50 dark:bg-[#10131A] text-left py-2.5 pl-3.5 pr-3 text-[11px] font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400 border-r border-neutral-100 dark:border-neutral-800/70 min-w-[132px]">
+                      <button type="button" id="resetSortBtn" class="hover:text-neutral-900 dark:hover:text-white transition-colors">
+                        Player${state.sortCol ? ' ×' : ''}
+                      </button>
+                    </th>
+                    ${DISPLAY_COLS.map((col) => {
+                      const active = state.sortCol === col.key;
+                      const arrow = active ? (state.sortDir === 'desc' ? ' ↓' : ' ↑') : '';
+                      return `
+                        <th class="text-right py-2.5 px-2 text-[11px] font-semibold uppercase tracking-wider whitespace-nowrap ${
+                          active ? 'text-neutral-950 dark:text-white' : 'text-neutral-500 dark:text-neutral-400'
+                        }">
+                          <button type="button" data-sort-col="${esc(col.key)}" class="sort-col-btn hover:text-neutral-950 dark:hover:text-white transition-colors">
+                            ${esc(col.label)}${arrow}
+                          </button>
+                        </th>
+                      `;
+                    }).join('')}
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-neutral-100 dark:divide-neutral-800/60">
+                  ${tableRowsHtml}
+                </tbody>
+                ${totalsRowHtml}
+              </table>
+            </div>
+            ${dnpHtml}
+          </div>
+
+          ${teamStatsHtml}
+        `;
+
+        // Bind boxscore controls
+        const awayBtn = document.getElementById('toggleAwayBtn');
+        const homeBtn = document.getElementById('toggleHomeBtn');
+        if (awayBtn) {
+          awayBtn.addEventListener('click', () => {
+            if (state.activeTeamSide !== 'away') {
+              state.activeTeamSide = 'away';
+              renderBoxscore();
+            }
+          });
+        }
+        if (homeBtn) {
+          homeBtn.addEventListener('click', () => {
+            if (state.activeTeamSide !== 'home') {
+              state.activeTeamSide = 'home';
+              renderBoxscore();
+            }
+          });
+        }
+
+        const resetSortBtn = document.getElementById('resetSortBtn');
+        if (resetSortBtn) {
+          resetSortBtn.addEventListener('click', () => {
+            if (state.sortCol) {
+              state.sortCol = null;
+              renderBoxscore();
+            }
+          });
+        }
+
+        els.boxscoreContent.querySelectorAll('.sort-col-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const col = btn.getAttribute('data-sort-col');
+            if (state.sortCol === col) {
+              state.sortDir = state.sortDir === 'desc' ? 'asc' : 'desc';
+            } else {
+              state.sortCol = col;
+              state.sortDir = 'desc';
+            }
+            renderBoxscore();
+          });
+        });
+      }
+
+      function render() {
+        const isDetail = state.view === 'boxscore';
+        els.backBtn.classList.toggle('hidden', !isDetail);
+        els.backBtn.classList.toggle('inline-flex', isDetail);
+        els.brandBtn.classList.toggle('hidden', isDetail);
+        els.scoreboardView.classList.toggle('hidden', isDetail);
+        els.boxscoreView.classList.toggle('hidden', !isDetail);
+
+        if (isDetail) {
+          renderBoxscore();
+        } else {
+          renderScoreboard();
+        }
+      }
+
+      // --- Navigation ---
+      function openGame(gameId) {
+        state.view = 'boxscore';
+        state.selectedGameId = gameId;
+        state.selectedGameSummary = null;
+        state.activeTeamSide = 'away';
+        state.sortCol = null;
+        state.sortDir = 'desc';
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        render();
+        loadBoxscore(gameId, false);
+      }
+
+      function goBackToScores() {
+        state.view = 'scoreboard';
+        state.selectedGameId = null;
+        state.selectedGameSummary = null;
+        render();
+        schedulePolling();
+      }
+
+      // --- Event Listeners ---
+      els.backBtn.addEventListener('click', goBackToScores);
+      els.brandBtn.addEventListener('click', () => {
+        if (state.view !== 'scoreboard') goBackToScores();
+      });
+
+      els.refreshBtn.addEventListener('click', () => {
+        if (state.view === 'scoreboard') {
+          loadScoreboard(false);
+        } else if (state.selectedGameId) {
+          loadBoxscore(state.selectedGameId, false);
+        }
+      });
+
+      els.themeBtn.addEventListener('click', () => {
+        const nextDark = !document.documentElement.classList.contains('dark');
+        applyTheme(nextDark);
+        setStoredTheme(nextDark ? 'dark' : 'light');
+      });
+
+      els.prevDayBtn.addEventListener('click', () => {
+        state.selectedDate = shiftDate(state.selectedDate, -1);
+        loadScoreboard(false);
+      });
+
+      els.nextDayBtn.addEventListener('click', () => {
+        state.selectedDate = shiftDate(state.selectedDate, 1);
+        loadScoreboard(false);
+      });
+
+      els.todayBtn.addEventListener('click', () => {
+        state.selectedDate = getLocalDateISO(new Date());
+        loadScoreboard(false);
+      });
+
+      els.dateDisplayBtn.addEventListener('click', () => {
+        if (typeof els.dateInput.showPicker === 'function') {
+          try {
+            els.dateInput.showPicker();
+            return;
+          } catch (e) {
+            // fallback below
+          }
+        }
+        els.dateInput.focus();
+        els.dateInput.click();
+      });
+
+      els.dateInput.addEventListener('change', (e) => {
+        if (e.target.value) {
+          state.selectedDate = e.target.value;
+          loadScoreboard(false);
+        }
+      });
+
+      els.exitDemoBtn.addEventListener('click', () => {
+        state.demoMode = false;
+        loadScoreboard(false);
+      });
+
+      // Keyboard navigation (Esc goes back to scores)
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape' && state.view === 'boxscore') {
+          goBackToScores();
+        }
+      });
+
+      // --- Init ---
+      initTheme();
+      loadScoreboard(false);
+    })();
+  </script>
+</body>
+</html>
