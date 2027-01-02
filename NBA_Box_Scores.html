@@ -75,7 +75,7 @@
             <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
               <path stroke-linecap="round" stroke-linejoin="round" d="M15.75 19.5L8.25 12l7.5-7.5" />
             </svg>
-            <span>Scores</span>
+            <span id="backBtnLabel">Scores</span>
           </button>
           <button
             id="brandBtn"
@@ -197,6 +197,11 @@
     <section id="boxscoreView" class="hidden">
       <div id="boxscoreContent"></div>
     </section>
+
+    <!-- Player Profile View -->
+    <section id="playerView" class="hidden">
+      <div id="playerContent"></div>
+    </section>
   </div>
 
   <script>
@@ -205,6 +210,7 @@
 
       const ESPN_SCOREBOARD_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/scoreboard';
       const ESPN_SUMMARY_URL = 'https://site.api.espn.com/apis/site/v2/sports/basketball/nba/summary';
+      const ESPN_ATHLETE_BASE = 'https://site.web.api.espn.com/apis/common/v3/sports/basketball/nba/athletes';
 
       // Preferred minimalist column order
       const DISPLAY_COLS = [
@@ -238,6 +244,11 @@
         activeTeamSide: 'away', // 'away' | 'home'
         sortCol: null,
         sortDir: 'desc',
+        selectedPlayer: null,
+        playerProfile: null,
+        loadingPlayer: false,
+        playerError: null,
+        playerStatMode: 'averages', // 'averages' | 'totals'
         pollTimer: null,
       };
 
@@ -260,8 +271,11 @@
         exitDemoBtn: document.getElementById('exitDemoBtn'),
         scoreboardView: document.getElementById('scoreboardView'),
         gamesContainer: document.getElementById('gamesContainer'),
+        backBtnLabel: document.getElementById('backBtnLabel'),
         boxscoreView: document.getElementById('boxscoreView'),
         boxscoreContent: document.getElementById('boxscoreContent'),
+        playerView: document.getElementById('playerView'),
+        playerContent: document.getElementById('playerContent'),
       };
 
       // --- Date helpers ---
@@ -420,14 +434,14 @@
           : { id: 'demo-h2', abbr: 'WST', name: 'Westbrook', displayName: 'Westbrook Club', record: '23-12', score: '101', winner: false, linescores: ['27', '25', '24', '25'], color: 'B45309', logo: '' };
 
         const makePlayers = (prefix, ptsOffset) => [
-          { name: `${prefix} Guard 1`, pos: 'PG', starter: true, dnp: false, stats: { MIN: '36', PTS: String(28 + ptsOffset), REB: '5', AST: '9', STL: '2', BLK: '0', TO: '3', FG: '10-19', '3PT': '4-9', FT: '4-4', OREB: '1', DREB: '4', PF: '2', '+/-': '+8' } },
-          { name: `${prefix} Wing 2`, pos: 'SG', starter: true, dnp: false, stats: { MIN: '34', PTS: '21', REB: '4', AST: '3', STL: '1', BLK: '1', TO: '1', FG: '8-16', '3PT': '3-7', FT: '2-2', OREB: '0', DREB: '4', PF: '3', '+/-': '+5' } },
-          { name: `${prefix} Forward 3`, pos: 'SF', starter: true, dnp: false, stats: { MIN: '33', PTS: '18', REB: '7', AST: '4', STL: '1', BLK: '0', TO: '2', FG: '7-14', '3PT': '2-5', FT: '2-3', OREB: '2', DREB: '5', PF: '2', '+/-': '+4' } },
-          { name: `${prefix} Forward 4`, pos: 'PF', starter: true, dnp: false, stats: { MIN: '31', PTS: '15', REB: '9', AST: '2', STL: '0', BLK: '2', TO: '1', FG: '6-12', '3PT': '1-4', FT: '2-2', OREB: '3', DREB: '6', PF: '3', '+/-': '+6' } },
-          { name: `${prefix} Center 5`, pos: 'C', starter: true, dnp: false, stats: { MIN: '32', PTS: '14', REB: '12', AST: '2', STL: '1', BLK: '3', TO: '2', FG: '6-10', '3PT': '0-1', FT: '2-4', OREB: '4', DREB: '8', PF: '4', '+/-': '+7' } },
-          { name: `${prefix} Sixth Man`, pos: 'G', starter: false, dnp: false, stats: { MIN: '24', PTS: '11', REB: '3', AST: '4', STL: '1', BLK: '0', TO: '1', FG: '4-9', '3PT': '2-5', FT: '1-2', OREB: '0', DREB: '3', PF: '1', '+/-': '-2' } },
-          { name: `${prefix} Bench Big`, pos: 'F', starter: false, dnp: false, stats: { MIN: '16', PTS: '5', REB: '5', AST: '1', STL: '0', BLK: '1', TO: '0', FG: '2-5', '3PT': '1-2', FT: '0-0', OREB: '1', DREB: '4', PF: '2', '+/-': '-1' } },
-          { name: `${prefix} Reserve`, pos: 'G', starter: false, dnp: true, reason: "COACH'S DECISION", stats: {} },
+          { id: `demo-${prefix.toLowerCase()}-1`, name: `${prefix} Guard 1`, fullName: `${prefix} Guard 1`, pos: 'PG', jersey: '1', headshot: '', starter: true, dnp: false, stats: { MIN: '36', PTS: String(28 + ptsOffset), REB: '5', AST: '9', STL: '2', BLK: '0', TO: '3', FG: '10-19', '3PT': '4-9', FT: '4-4', OREB: '1', DREB: '4', PF: '2', '+/-': '+8' } },
+          { id: `demo-${prefix.toLowerCase()}-2`, name: `${prefix} Wing 2`, fullName: `${prefix} Wing 2`, pos: 'SG', jersey: '7', headshot: '', starter: true, dnp: false, stats: { MIN: '34', PTS: '21', REB: '4', AST: '3', STL: '1', BLK: '1', TO: '1', FG: '8-16', '3PT': '3-7', FT: '2-2', OREB: '0', DREB: '4', PF: '3', '+/-': '+5' } },
+          { id: `demo-${prefix.toLowerCase()}-3`, name: `${prefix} Forward 3`, fullName: `${prefix} Forward 3`, pos: 'SF', jersey: '14', headshot: '', starter: true, dnp: false, stats: { MIN: '33', PTS: '18', REB: '7', AST: '4', STL: '1', BLK: '0', TO: '2', FG: '7-14', '3PT': '2-5', FT: '2-3', OREB: '2', DREB: '5', PF: '2', '+/-': '+4' } },
+          { id: `demo-${prefix.toLowerCase()}-4`, name: `${prefix} Forward 4`, fullName: `${prefix} Forward 4`, pos: 'PF', jersey: '23', headshot: '', starter: true, dnp: false, stats: { MIN: '31', PTS: '15', REB: '9', AST: '2', STL: '0', BLK: '2', TO: '1', FG: '6-12', '3PT': '1-4', FT: '2-2', OREB: '3', DREB: '6', PF: '3', '+/-': '+6' } },
+          { id: `demo-${prefix.toLowerCase()}-5`, name: `${prefix} Center 5`, fullName: `${prefix} Center 5`, pos: 'C', jersey: '34', headshot: '', starter: true, dnp: false, stats: { MIN: '32', PTS: '14', REB: '12', AST: '2', STL: '1', BLK: '3', TO: '2', FG: '6-10', '3PT': '0-1', FT: '2-4', OREB: '4', DREB: '8', PF: '4', '+/-': '+7' } },
+          { id: `demo-${prefix.toLowerCase()}-6`, name: `${prefix} Sixth Man`, fullName: `${prefix} Sixth Man`, pos: 'G', jersey: '11', headshot: '', starter: false, dnp: false, stats: { MIN: '24', PTS: '11', REB: '3', AST: '4', STL: '1', BLK: '0', TO: '1', FG: '4-9', '3PT': '2-5', FT: '1-2', OREB: '0', DREB: '3', PF: '1', '+/-': '-2' } },
+          { id: `demo-${prefix.toLowerCase()}-7`, name: `${prefix} Bench Big`, fullName: `${prefix} Bench Big`, pos: 'F', jersey: '41', headshot: '', starter: false, dnp: false, stats: { MIN: '16', PTS: '5', REB: '5', AST: '1', STL: '0', BLK: '1', TO: '0', FG: '2-5', '3PT': '1-2', FT: '0-0', OREB: '1', DREB: '4', PF: '2', '+/-': '-1' } },
+          { id: `demo-${prefix.toLowerCase()}-8`, name: `${prefix} Reserve`, fullName: `${prefix} Reserve`, pos: 'G', jersey: '19', headshot: '', starter: false, dnp: true, reason: "COACH'S DECISION", stats: {} },
         ];
 
         return {
@@ -588,6 +602,7 @@
               fullName: ath.displayName || ath.shortName || 'Player',
               pos: (ath.position && ath.position.abbreviation) || '',
               jersey: ath.jersey || '',
+              headshot: (ath.headshot && ath.headshot.href) || '',
               starter: Boolean(a.starter),
               dnp: Boolean(a.didNotPlay) || !hasPlayedStats,
               reason: a.reason || '',
@@ -777,6 +792,223 @@
           setRefreshSpin(false);
           render();
           schedulePolling();
+        }
+      }
+
+
+      function buildDemoPlayerProfile(meta) {
+        return {
+          id: meta.id,
+          fullName: meta.fullName || meta.name || 'Sample Player',
+          jersey: meta.jersey || '1',
+          position: meta.pos || 'G',
+          teamName: meta.teamName || 'Demo Team',
+          teamAbbr: meta.teamAbbr || 'DEM',
+          teamLogo: meta.teamLogo || '',
+          headshot: '',
+          height: '6\' 5"',
+          weight: '205 lbs',
+          age: '24',
+          dob: 'Mar 14, 2002',
+          birthPlace: 'Chicago, IL',
+          college: 'State University',
+          experience: '4th Season',
+          draft: '2023: Rd 1, Pk 8',
+          status: 'Active',
+          headlineStats: [
+            { label: 'PPG', value: '21.4' },
+            { label: 'RPG', value: '5.2' },
+            { label: 'APG', value: '6.8' },
+            { label: 'FG%', value: '48.2%' },
+          ],
+          categories: {
+            averages: {
+              labels: ['GP', 'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'FG%', '3P%', 'FT%'],
+              seasons: [
+                { season: '2026-27', team: meta.teamAbbr || 'DEM', stats: { GP: '34', MIN: '34.2', PTS: '21.4', REB: '5.2', AST: '6.8', STL: '1.4', BLK: '0.5', 'FG%': '48.2', '3P%': '38.6', 'FT%': '86.4' } },
+                { season: '2025-26', team: meta.teamAbbr || 'DEM', stats: { GP: '76', MIN: '33.1', PTS: '19.8', REB: '4.9', AST: '6.1', STL: '1.3', BLK: '0.4', 'FG%': '47.5', '3P%': '37.9', 'FT%': '84.8' } },
+                { season: '2024-25', team: meta.teamAbbr || 'DEM', stats: { GP: '72', MIN: '30.5', PTS: '16.5', REB: '4.4', AST: '5.3', STL: '1.1', BLK: '0.4', 'FG%': '46.1', '3P%': '36.2', 'FT%': '82.1' } },
+                { season: '2023-24', team: meta.teamAbbr || 'DEM', stats: { GP: '68', MIN: '26.8', PTS: '12.9', REB: '3.7', AST: '4.2', STL: '0.9', BLK: '0.3', 'FG%': '44.8', '3P%': '34.5', 'FT%': '79.5' } },
+              ],
+              career: { GP: '250', MIN: '30.8', PTS: '17.2', REB: '4.5', AST: '5.4', STL: '1.2', BLK: '0.4', 'FG%': '46.6', '3P%': '36.8', 'FT%': '83.2' },
+            },
+            totals: {
+              labels: ['GP', 'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'FG%', '3P%', 'FT%'],
+              seasons: [
+                { season: '2026-27', team: meta.teamAbbr || 'DEM', stats: { GP: '34', MIN: '1163', PTS: '728', REB: '177', AST: '231', STL: '48', BLK: '17', 'FG%': '48.2', '3P%': '38.6', 'FT%': '86.4' } },
+                { season: '2025-26', team: meta.teamAbbr || 'DEM', stats: { GP: '76', MIN: '2516', PTS: '1505', REB: '372', AST: '464', STL: '99', BLK: '30', 'FG%': '47.5', '3P%': '37.9', 'FT%': '84.8' } },
+                { season: '2024-25', team: meta.teamAbbr || 'DEM', stats: { GP: '72', MIN: '2196', PTS: '1188', REB: '317', AST: '382', STL: '79', BLK: '29', 'FG%': '46.1', '3P%': '36.2', 'FT%': '82.1' } },
+                { season: '2023-24', team: meta.teamAbbr || 'DEM', stats: { GP: '68', MIN: '1822', PTS: '877', REB: '252', AST: '286', STL: '61', BLK: '20', 'FG%': '44.8', '3P%': '34.5', 'FT%': '79.5' } },
+              ],
+              career: { GP: '250', MIN: '7697', PTS: '4298', REB: '1118', AST: '1363', STL: '287', BLK: '96', 'FG%': '46.6', '3P%': '36.8', 'FT%': '83.2' },
+            },
+          },
+        };
+      }
+
+      function normalizeCareerLabel(lbl) {
+        const s = String(lbl || '').trim().toUpperCase();
+        if (s === '3P%' || s === '3PT%') return '3P%';
+        if (s === 'TOV') return 'TO';
+        return s;
+      }
+
+      function parseStatCategory(cat) {
+        if (!cat || !Array.isArray(cat.labels)) return null;
+        const labels = cat.labels.map(normalizeCareerLabel);
+        const rawSeasons = Array.isArray(cat.statistics) ? cat.statistics : [];
+        const seasons = rawSeasons
+          .map((row) => {
+            const statObj = {};
+            if (Array.isArray(row.stats)) {
+              labels.forEach((lbl, i) => {
+                statObj[lbl] = row.stats[i] != null ? String(row.stats[i]) : '–';
+              });
+            }
+            const seasonLabel =
+              (row.season && (row.season.displayName || String(row.season.year || ''))) ||
+              row.displayName ||
+              '—';
+            const teamAbbr =
+              (row.team && (row.team.abbreviation || row.team.shortDisplayName)) ||
+              (row.teamSlug ? String(row.teamSlug).toUpperCase().slice(0, 3) : '—');
+            return { season: seasonLabel, team: teamAbbr, stats: statObj };
+          })
+          .reverse(); // most recent season first
+
+        let career = null;
+        if (Array.isArray(cat.totals) && cat.totals.length > 0) {
+          career = {};
+          labels.forEach((lbl, i) => {
+            career[lbl] = cat.totals[i] != null ? String(cat.totals[i]) : '–';
+          });
+        }
+        return { labels, seasons, career };
+      }
+
+      function parseAthleteProfile(bioJson, statsJson, fallbackMeta) {
+        const a = (bioJson && bioJson.athlete) || bioJson || {};
+        const id = a.id || fallbackMeta.id || '';
+        const headshot =
+          (a.headshot && a.headshot.href) ||
+          fallbackMeta.headshot ||
+          (id && !String(id).startsWith('demo-')
+            ? `https://a.espncdn.com/i/headshots/nba/players/full/${encodeURIComponent(id)}.png`
+            : '');
+
+        const pos =
+          (a.position && (a.position.displayName || a.position.name || a.position.abbreviation)) ||
+          fallbackMeta.pos ||
+          '';
+        const teamObj = a.team || {};
+        const teamName = teamObj.displayName || teamObj.shortDisplayName || fallbackMeta.teamName || '';
+        const teamAbbr = teamObj.abbreviation || fallbackMeta.teamAbbr || '';
+        const teamLogo =
+          (Array.isArray(teamObj.logos) && teamObj.logos[0] && teamObj.logos[0].href) ||
+          teamObj.logo ||
+          fallbackMeta.teamLogo ||
+          '';
+
+        const headlineStats = [];
+        if (a.statsSummary && Array.isArray(a.statsSummary.statistics)) {
+          a.statsSummary.statistics.slice(0, 4).forEach((s) => {
+            if (s && (s.displayValue != null || s.value != null)) {
+              headlineStats.push({
+                label: s.shortDisplayName || s.abbreviation || s.displayName || '',
+                value: String(s.displayValue != null ? s.displayValue : s.value),
+              });
+            }
+          });
+        }
+
+        const categories = {};
+        const rawCats = (statsJson && Array.isArray(statsJson.categories)) ? statsJson.categories : [];
+        rawCats.forEach((cat) => {
+          const name = String(cat.name || '').toLowerCase();
+          if (name === 'averages' || name === 'totals') {
+            const parsed = parseStatCategory(cat);
+            if (parsed && parsed.seasons.length > 0) {
+              categories[name] = parsed;
+            }
+          }
+        });
+
+        // Fill headline stats from latest season averages if statsSummary was absent
+        if (headlineStats.length === 0 && categories.averages && categories.averages.seasons[0]) {
+          const latest = categories.averages.seasons[0].stats;
+          [
+            ['PPG', latest.PTS],
+            ['RPG', latest.REB],
+            ['APG', latest.AST],
+            ['FG%', latest['FG%'] ? parsePct(latest['FG%']) : null],
+          ].forEach(([label, val]) => {
+            if (val && val !== '–') headlineStats.push({ label, value: val });
+          });
+        }
+
+        return {
+          id,
+          fullName: a.displayName || a.fullName || fallbackMeta.fullName || fallbackMeta.name || 'Player',
+          jersey: a.jersey || fallbackMeta.jersey || '',
+          position: pos,
+          teamName,
+          teamAbbr,
+          teamLogo,
+          headshot,
+          height: a.displayHeight || '',
+          weight: a.displayWeight || '',
+          age: a.age != null ? String(a.age) : '',
+          dob: a.displayDOB || '',
+          birthPlace: a.displayBirthPlace || (a.birthPlace && [a.birthPlace.city, a.birthPlace.state || a.birthPlace.country].filter(Boolean).join(', ')) || '',
+          college: (a.college && (a.college.name || a.college.shortName)) || a.displayCollege || '',
+          experience: a.displayExperience || (a.experience && a.experience.years != null ? `${a.experience.years} yrs` : ''),
+          draft: a.displayDraft || '',
+          status: (a.status && (a.status.name || a.status.type)) || '',
+          headlineStats,
+          categories,
+        };
+      }
+
+      async function loadPlayerProfile(playerMeta) {
+        if (state.demoMode || String(playerMeta.id || '').startsWith('demo-')) {
+          state.playerProfile = buildDemoPlayerProfile(playerMeta);
+          state.loadingPlayer = false;
+          state.playerError = null;
+          render();
+          return;
+        }
+
+        state.loadingPlayer = true;
+        state.playerError = null;
+        render();
+        setRefreshSpin(true);
+
+        try {
+          const id = encodeURIComponent(playerMeta.id);
+          const bioUrl = `${ESPN_ATHLETE_BASE}/${id}`;
+          const statsUrl = `${ESPN_ATHLETE_BASE}/${id}/stats`;
+          const [bioRes, statsRes] = await Promise.allSettled([
+            fetch(bioUrl).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))),
+            fetch(statsUrl).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)))),
+          ]);
+
+          const bioJson = bioRes.status === 'fulfilled' ? bioRes.value : null;
+          const statsJson = statsRes.status === 'fulfilled' ? statsRes.value : null;
+
+          if (!bioJson && !statsJson) {
+            throw new Error('Could not load player details from ESPN.');
+          }
+
+          state.playerProfile = parseAthleteProfile(bioJson, statsJson, playerMeta);
+          state.playerError = null;
+        } catch (err) {
+          state.playerError = err && err.message ? err.message : 'Unable to load player profile.';
+          // Still populate basic fallback from box score so page is useful
+          state.playerProfile = parseAthleteProfile(null, null, playerMeta);
+        } finally {
+          state.loadingPlayer = false;
+          setRefreshSpin(false);
+          render();
         }
       }
 
@@ -1082,7 +1314,11 @@
             <tr class="hover:bg-neutral-50/90 dark:hover:bg-neutral-800/40 transition-colors">
               <td class="sticky-col bg-white dark:bg-[#141820] py-2.5 pl-3.5 pr-3 whitespace-nowrap border-r border-neutral-100 dark:border-neutral-800/70">
                 <div class="flex items-baseline gap-1.5">
-                  <span class="text-xs font-medium text-neutral-900 dark:text-neutral-100">${esc(p.name)}</span>
+                  ${
+                    p.id
+                      ? `<button type="button" data-player-id="${esc(p.id)}" class="player-link-btn text-left text-xs font-medium text-neutral-900 dark:text-neutral-100 hover:text-orange-600 dark:hover:text-orange-400 hover:underline underline-offset-2 transition-colors focus:outline-none">${esc(p.name)}</button>`
+                      : `<span class="text-xs font-medium text-neutral-900 dark:text-neutral-100">${esc(p.name)}</span>`
+                  }
                   ${p.pos ? `<span class="text-[10px] text-neutral-400 dark:text-neutral-500">${esc(p.pos)}</span>` : ''}
                 </div>
               </td>
@@ -1153,7 +1389,12 @@
             <div class="px-4 py-3 border-t border-neutral-100 dark:border-neutral-800/80 text-[11px] text-neutral-500 dark:text-neutral-400 leading-relaxed">
               <span class="font-semibold text-neutral-600 dark:text-neutral-300 mr-1.5">DNP:</span>
               ${dnps
-                .map((p) => `${esc(p.name)}${p.reason ? ` <span class="text-neutral-400 dark:text-neutral-500">(${esc(p.reason.toLowerCase())})</span>` : ''}`)
+                .map((p) => {
+                  const nameEl = p.id
+                    ? `<button type="button" data-player-id="${esc(p.id)}" class="player-link-btn hover:text-orange-600 dark:hover:text-orange-400 hover:underline underline-offset-2 transition-colors">${esc(p.name)}</button>`
+                    : esc(p.name);
+                  return `${nameEl}${p.reason ? ` <span class="text-neutral-400 dark:text-neutral-500">(${esc(p.reason.toLowerCase())})</span>` : ''}`;
+                })
                 .join(' · ')}
             </div>
           `
@@ -1366,17 +1607,309 @@
             renderBoxscore();
           });
         });
+
+        els.boxscoreContent.querySelectorAll('.player-link-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            const pid = btn.getAttribute('data-player-id');
+            const found = activeTeam.players.find((pl) => String(pl.id) === String(pid));
+            if (found) {
+              openPlayer({
+                id: found.id,
+                name: found.name,
+                fullName: found.fullName || found.name,
+                pos: found.pos,
+                jersey: found.jersey,
+                headshot: found.headshot || '',
+                teamName: activeTeam.displayName || activeTeam.name,
+                teamAbbr: activeTeam.abbr,
+                teamLogo: activeTeam.logo,
+                gameStats: found.dnp ? null : found.stats,
+                gameLabel: `${g.away.abbr} @ ${g.home.abbr}`,
+              });
+            }
+          });
+        });
+      }
+
+
+      function renderPlayerView() {
+        if (state.loadingPlayer) {
+          els.playerContent.innerHTML = `
+            <div class="space-y-4 animate-pulse">
+              <div class="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] p-5 flex items-center gap-4">
+                <div class="w-20 h-20 rounded-full bg-neutral-200 dark:bg-neutral-800 shrink-0"></div>
+                <div class="space-y-2 flex-1">
+                  <div class="h-5 w-44 bg-neutral-200 dark:bg-neutral-800 rounded"></div>
+                  <div class="h-3.5 w-32 bg-neutral-200 dark:bg-neutral-800 rounded"></div>
+                </div>
+              </div>
+              <div class="rounded-xl border border-neutral-200 dark:border-neutral-800 bg-white dark:bg-[#141820] p-5 h-56"></div>
+            </div>
+          `;
+          return;
+        }
+
+        const p = state.playerProfile;
+        if (!p) return;
+
+        const meta = state.selectedPlayer || {};
+        const initials = String(p.fullName || 'P')
+          .split(/\s+/)
+          .filter(Boolean)
+          .slice(0, 2)
+          .map((w) => w[0].toUpperCase())
+          .join('');
+
+        const bioFields = [
+          { label: 'Height', val: p.height },
+          { label: 'Weight', val: p.weight },
+          { label: 'Age', val: p.age ? (p.dob ? `${p.age} (${p.dob})` : p.age) : p.dob },
+          { label: 'Experience', val: p.experience },
+          { label: 'Draft', val: p.draft },
+          { label: 'College', val: p.college },
+          { label: 'From', val: p.birthPlace },
+        ].filter((f) => f.val);
+
+        const bioGridHtml =
+          bioFields.length > 0
+            ? `
+            <div class="mt-4 pt-4 border-t border-neutral-100 dark:border-neutral-800/80 grid grid-cols-2 sm:grid-cols-3 gap-x-4 gap-y-2.5">
+              ${bioFields
+                .map(
+                  (f) => `
+                <div>
+                  <div class="text-[10px] font-medium uppercase tracking-wider text-neutral-400 dark:text-neutral-500">${esc(f.label)}</div>
+                  <div class="text-xs font-medium text-neutral-800 dark:text-neutral-200 mt-0.5">${esc(f.val)}</div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          `
+            : '';
+
+        // Tonight's / Game line strip
+        const gs = meta.gameStats;
+        const gameLineHtml =
+          gs && (gs.PTS != null || gs.MIN != null)
+            ? `
+            <div class="rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#141820] p-4 mb-4">
+              <div class="flex items-center justify-between mb-2.5">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Game Line</h2>
+                ${meta.gameLabel ? `<span class="text-[11px] text-neutral-400 dark:text-neutral-500">${esc(meta.gameLabel)}</span>` : ''}
+              </div>
+              <div class="grid grid-cols-4 sm:grid-cols-7 gap-2 text-center tabular-nums">
+                ${[
+                  ['MIN', gs.MIN],
+                  ['PTS', gs.PTS],
+                  ['REB', gs.REB],
+                  ['AST', gs.AST],
+                  ['FG', gs.FG],
+                  ['3PT', gs['3PT']],
+                  ['+/-', gs['+/-']],
+                ]
+                  .map(
+                    ([k, v]) => `
+                  <div class="rounded-lg bg-neutral-50 dark:bg-[#10131A] border border-neutral-100 dark:border-neutral-800/70 py-2 px-1.5">
+                    <div class="text-[10px] text-neutral-400 dark:text-neutral-500">${esc(k)}</div>
+                    <div class="text-xs font-semibold text-neutral-900 dark:text-white mt-0.5">${esc(v || '–')}</div>
+                  </div>
+                `
+                  )
+                  .join('')}
+              </div>
+            </div>
+          `
+            : '';
+
+        // Headline season averages
+        const headlineHtml =
+          p.headlineStats && p.headlineStats.length > 0
+            ? `
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5 mb-4">
+              ${p.headlineStats
+                .map(
+                  (st) => `
+                <div class="rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#141820] px-3.5 py-3 text-center">
+                  <div class="text-[10px] font-semibold uppercase tracking-wider text-neutral-400 dark:text-neutral-500">${esc(st.label)}</div>
+                  <div class="text-lg font-bold tabular-nums text-neutral-950 dark:text-white mt-0.5">${esc(st.value)}</div>
+                </div>
+              `
+                )
+                .join('')}
+            </div>
+          `
+            : '';
+
+        // Career table
+        const hasAvgs = Boolean(p.categories && p.categories.averages);
+        const hasTots = Boolean(p.categories && p.categories.totals);
+        const activeMode = state.playerStatMode === 'totals' && hasTots ? 'totals' : hasAvgs ? 'averages' : hasTots ? 'totals' : null;
+        const activeCat = activeMode ? p.categories[activeMode] : null;
+
+        const preferredCareerCols = ['GP', 'MIN', 'PTS', 'REB', 'AST', 'STL', 'BLK', 'FG%', '3P%', 'FT%'];
+        let careerTableHtml = '';
+        if (activeCat) {
+          const cols = preferredCareerCols.filter((c) => activeCat.labels.includes(c));
+          const displayCols = cols.length >= 4 ? cols : activeCat.labels.slice(0, 10);
+
+          careerTableHtml = `
+            <div class="rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#141820] overflow-hidden">
+              <div class="px-4 py-3 border-b border-neutral-100 dark:border-neutral-800/80 flex items-center justify-between gap-2">
+                <h2 class="text-xs font-semibold uppercase tracking-wider text-neutral-500 dark:text-neutral-400">Career Stats</h2>
+                ${
+                  hasAvgs && hasTots
+                    ? `
+                    <div class="inline-flex rounded-lg bg-neutral-100 dark:bg-neutral-800/80 p-0.5 text-[11px] font-medium">
+                      <button type="button" id="modeAvgBtn" class="px-2.5 py-1 rounded-md transition-colors ${activeMode === 'averages' ? 'bg-white dark:bg-[#141820] text-neutral-950 dark:text-white shadow-sm' : 'text-neutral-500 dark:text-neutral-400'}">Per Game</button>
+                      <button type="button" id="modeTotBtn" class="px-2.5 py-1 rounded-md transition-colors ${activeMode === 'totals' ? 'bg-white dark:bg-[#141820] text-neutral-950 dark:text-white shadow-sm' : 'text-neutral-500 dark:text-neutral-400'}">Totals</button>
+                    </div>
+                  `
+                    : ''
+                }
+              </div>
+              <div class="overflow-x-auto box-scroll">
+                <table class="w-full border-collapse text-xs tabular-nums">
+                  <thead>
+                    <tr class="border-b border-neutral-200/80 dark:border-neutral-800 bg-neutral-50/70 dark:bg-[#10131A] text-[11px] uppercase tracking-wider text-neutral-500 dark:text-neutral-400">
+                      <th class="sticky-col bg-neutral-50 dark:bg-[#10131A] text-left font-semibold py-2.5 pl-3.5 pr-3 border-r border-neutral-100 dark:border-neutral-800/70 whitespace-nowrap">Season</th>
+                      <th class="text-left font-semibold py-2.5 px-2 whitespace-nowrap">Team</th>
+                      ${displayCols.map((c) => `<th class="text-right font-semibold py-2.5 px-2 whitespace-nowrap">${esc(c)}</th>`).join('')}
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-neutral-100 dark:divide-neutral-800/60">
+                    ${activeCat.seasons
+                      .map(
+                        (row) => `
+                      <tr class="hover:bg-neutral-50/90 dark:hover:bg-neutral-800/40 transition-colors">
+                        <td class="sticky-col bg-white dark:bg-[#141820] py-2 pl-3.5 pr-3 font-medium text-neutral-900 dark:text-neutral-100 border-r border-neutral-100 dark:border-neutral-800/70 whitespace-nowrap">${esc(row.season)}</td>
+                        <td class="py-2 px-2 text-neutral-500 dark:text-neutral-400 whitespace-nowrap">${esc(row.team)}</td>
+                        ${displayCols
+                          .map(
+                            (c) =>
+                              `<td class="py-2 px-2 text-right whitespace-nowrap ${c === 'PTS' ? 'font-semibold text-neutral-950 dark:text-white' : 'text-neutral-600 dark:text-neutral-300'}">${esc(row.stats[c] ?? '–')}</td>`
+                          )
+                          .join('')}
+                      </tr>
+                    `
+                      )
+                      .join('')}
+                  </tbody>
+                  ${
+                    activeCat.career
+                      ? `
+                      <tfoot>
+                        <tr class="border-t-2 border-neutral-200 dark:border-neutral-700 bg-neutral-50/90 dark:bg-[#10131A] font-semibold">
+                          <td class="sticky-col bg-neutral-50 dark:bg-[#10131A] py-2.5 pl-3.5 pr-3 text-neutral-900 dark:text-white border-r border-neutral-200/70 dark:border-neutral-800 whitespace-nowrap">Career</td>
+                          <td class="py-2.5 px-2 text-neutral-400 dark:text-neutral-500">—</td>
+                          ${displayCols.map((c) => `<td class="py-2.5 px-2 text-right whitespace-nowrap text-neutral-900 dark:text-white">${esc(activeCat.career[c] ?? '–')}</td>`).join('')}
+                        </tr>
+                      </tfoot>
+                    `
+                      : ''
+                  }
+                </table>
+              </div>
+            </div>
+          `;
+        } else {
+          careerTableHtml = `
+            <div class="rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#141820] p-6 text-center">
+              <p class="text-xs text-neutral-500 dark:text-neutral-400">${
+                state.playerError
+                  ? 'Career stats could not be loaded right now.'
+                  : 'No career season stats available for this player yet.'
+              }</p>
+              ${
+                state.playerError
+                  ? `<button type="button" id="retryPlayerBtn" class="mt-3 px-3.5 py-1.5 rounded-lg bg-neutral-900 dark:bg-white text-white dark:text-neutral-950 text-xs font-medium hover:opacity-90 transition-opacity">Retry</button>`
+                  : ''
+              }
+            </div>
+          `;
+        }
+
+        els.playerContent.innerHTML = `
+          <!-- Player Hero Card -->
+          <div class="rounded-xl border border-neutral-200/90 dark:border-neutral-800 bg-white dark:bg-[#141820] p-5 mb-4">
+            <div class="flex items-center gap-4">
+              <div class="relative w-20 h-20 rounded-full bg-neutral-100 dark:bg-neutral-800/90 border border-neutral-200/70 dark:border-neutral-700/70 overflow-hidden flex items-center justify-center shrink-0">
+                <span class="text-lg font-semibold text-neutral-400 dark:text-neutral-500 select-none">${esc(initials)}</span>
+                ${
+                  p.headshot
+                    ? `<img id="playerHeadshotImg" src="${esc(p.headshot)}" alt="${esc(p.fullName)}" class="absolute inset-0 w-full h-full object-cover object-top" />`
+                    : ''
+                }
+              </div>
+              <div class="min-w-0">
+                <h1 class="text-xl sm:text-2xl font-bold tracking-tight text-neutral-950 dark:text-white truncate">${esc(p.fullName)}</h1>
+                <div class="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-neutral-500 dark:text-neutral-400">
+                  ${p.jersey ? `<span class="font-semibold text-neutral-700 dark:text-neutral-200 tabular-nums">#${esc(p.jersey)}</span>` : ''}
+                  ${p.position ? `<span>${esc(p.position)}</span>` : ''}
+                  ${
+                    p.teamName
+                      ? `<span class="inline-flex items-center gap-1.5">
+                           ${p.teamLogo ? `<img src="${esc(p.teamLogo)}" alt="${esc(p.teamAbbr)}" class="w-4 h-4 object-contain" />` : ''}
+                           <span>${esc(p.teamName)}</span>
+                         </span>`
+                      : ''
+                  }
+                </div>
+              </div>
+            </div>
+            ${bioGridHtml}
+          </div>
+
+          ${gameLineHtml}
+          ${headlineHtml}
+          ${careerTableHtml}
+        `;
+
+        // Hide broken headshot cleanly to reveal initials fallback
+        const img = document.getElementById('playerHeadshotImg');
+        if (img) {
+          img.addEventListener('error', () => {
+            img.classList.add('hidden');
+          });
+        }
+
+        const modeAvgBtn = document.getElementById('modeAvgBtn');
+        if (modeAvgBtn) {
+          modeAvgBtn.addEventListener('click', () => {
+            state.playerStatMode = 'averages';
+            renderPlayerView();
+          });
+        }
+        const modeTotBtn = document.getElementById('modeTotBtn');
+        if (modeTotBtn) {
+          modeTotBtn.addEventListener('click', () => {
+            state.playerStatMode = 'totals';
+            renderPlayerView();
+          });
+        }
+        const retryPlayerBtn = document.getElementById('retryPlayerBtn');
+        if (retryPlayerBtn && state.selectedPlayer) {
+          retryPlayerBtn.addEventListener('click', () => loadPlayerProfile(state.selectedPlayer));
+        }
       }
 
       function render() {
-        const isDetail = state.view === 'boxscore';
-        els.backBtn.classList.toggle('hidden', !isDetail);
-        els.backBtn.classList.toggle('inline-flex', isDetail);
-        els.brandBtn.classList.toggle('hidden', isDetail);
-        els.scoreboardView.classList.toggle('hidden', isDetail);
-        els.boxscoreView.classList.toggle('hidden', !isDetail);
+        const isScoreboard = state.view === 'scoreboard';
+        const isBoxscore = state.view === 'boxscore';
+        const isPlayer = state.view === 'player';
 
-        if (isDetail) {
+        els.backBtn.classList.toggle('hidden', isScoreboard);
+        els.backBtn.classList.toggle('inline-flex', !isScoreboard);
+        els.backBtnLabel.textContent = isPlayer ? 'Box score' : 'Scores';
+        els.brandBtn.classList.toggle('hidden', !isScoreboard);
+
+        els.scoreboardView.classList.toggle('hidden', !isScoreboard);
+        els.boxscoreView.classList.toggle('hidden', !isBoxscore);
+        els.playerView.classList.toggle('hidden', !isPlayer);
+
+        if (isPlayer) {
+          renderPlayerView();
+        } else if (isBoxscore) {
           renderBoxscore();
         } else {
           renderScoreboard();
@@ -1396,16 +1929,42 @@
         loadBoxscore(gameId, false);
       }
 
+      function openPlayer(playerMeta) {
+        state.view = 'player';
+        state.selectedPlayer = playerMeta;
+        state.playerProfile = null;
+        state.playerError = null;
+        state.playerStatMode = 'averages';
+        window.scrollTo({ top: 0, behavior: 'instant' });
+        render();
+        loadPlayerProfile(playerMeta);
+      }
+
       function goBackToScores() {
         state.view = 'scoreboard';
         state.selectedGameId = null;
         state.selectedGameSummary = null;
+        state.selectedPlayer = null;
+        state.playerProfile = null;
         render();
         schedulePolling();
       }
 
+      function goBack() {
+        if (state.view === 'player') {
+          state.view = 'boxscore';
+          state.selectedPlayer = null;
+          state.playerProfile = null;
+          window.scrollTo({ top: 0, behavior: 'instant' });
+          render();
+          schedulePolling();
+        } else {
+          goBackToScores();
+        }
+      }
+
       // --- Event Listeners ---
-      els.backBtn.addEventListener('click', goBackToScores);
+      els.backBtn.addEventListener('click', goBack);
       els.brandBtn.addEventListener('click', () => {
         if (state.view !== 'scoreboard') goBackToScores();
       });
@@ -1413,6 +1972,8 @@
       els.refreshBtn.addEventListener('click', () => {
         if (state.view === 'scoreboard') {
           loadScoreboard(false);
+        } else if (state.view === 'player' && state.selectedPlayer) {
+          loadPlayerProfile(state.selectedPlayer);
         } else if (state.selectedGameId) {
           loadBoxscore(state.selectedGameId, false);
         }
@@ -1464,10 +2025,10 @@
         loadScoreboard(false);
       });
 
-      // Keyboard navigation (Esc goes back to scores)
+      // Keyboard navigation (Esc steps back one view)
       document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && state.view === 'boxscore') {
-          goBackToScores();
+        if (e.key === 'Escape' && state.view !== 'scoreboard') {
+          goBack();
         }
       });
 
